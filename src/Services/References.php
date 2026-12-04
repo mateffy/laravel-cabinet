@@ -170,7 +170,9 @@ trait References
         $uploadedFile = new UploadedFile(
             path: $path,
             originalName: basename($path),
-            mimeType: mime_content_type($path)
+            mimeType: mime_content_type($path),
+            // The file comes from a local path, not from an HTTP upload, so isValid() would fail without this.
+            test: true,
         );
 
         if ($folder instanceof Directory) {

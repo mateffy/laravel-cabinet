@@ -1,4 +1,5 @@
 import type { ReactNode, SVGProps } from 'react';
+import { type IconProps as NamedIconProps, useCustomComponents } from './customize';
 import type { Kind } from './types';
 
 type IconProps = SVGProps<SVGSVGElement>;
@@ -190,3 +191,130 @@ export const DragIcon = (props: IconProps) => (
     <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth={3} />
   </Svg>
 );
+
+export const CloudIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5z" />
+  </Svg>
+);
+
+export const FeedIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Svg>
+);
+
+export const RefreshIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M20 11a8 8 0 0 0-14.5-4.5M4 4v3h3M4 13a8 8 0 0 0 14.5 4.5M20 20v-3h-3" />
+  </Svg>
+);
+
+export const CopyIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <rect x="8" y="8" width="12" height="12" rx="2" />
+    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+  </Svg>
+);
+
+export const DetachIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-3.3-6.8M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 3.3 6.8M4 4l16 16" />
+  </Svg>
+);
+
+export const WarningIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M10.3 4.3 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0zM12 10v4M12 17.5h.01" />
+  </Svg>
+);
+
+export const ExternalIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+  </Svg>
+);
+
+export const PendingIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M12 4v4M12 16v4M4 12h4M16 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M6.3 17.7l2.8-2.8M14.9 9.1l2.8-2.8" />
+  </Svg>
+);
+
+export const PlugIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" />
+  </Svg>
+);
+
+export const TrashIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+  </Svg>
+);
+
+export const MoveIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d={folderPath} />
+    <path d="M9 13h6M13 10.5l2.5 2.5-2.5 2.5" />
+  </Svg>
+);
+
+export const PencilIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
+  </Svg>
+);
+
+const glyphs: Record<string, (props: IconProps) => ReactNode> = {
+  ...kindIcons,
+  folder: FolderIcon,
+  'locked-folder': LockedFolderIcon,
+  mount: CloudIcon,
+  cloud: CloudIcon,
+  feed: FeedIcon,
+  upload: UploadIcon,
+  'new-folder': NewFolderIcon,
+  grid: GridIcon,
+  list: ListIcon,
+  search: SearchIcon,
+  more: MoreIcon,
+  close: CloseIcon,
+  play: PlayIcon,
+  download: DownloadIcon,
+  drag: DragIcon,
+  refresh: RefreshIcon,
+  copy: CopyIcon,
+  duplicate: CopyIcon,
+  detach: DetachIcon,
+  warning: WarningIcon,
+  external: ExternalIcon,
+  pending: PendingIcon,
+  plug: PlugIcon,
+  trash: TrashIcon,
+  delete: TrashIcon,
+  move: MoveIcon,
+  rename: PencilIcon,
+  pencil: PencilIcon,
+};
+
+/** The names of the built-in icons. */
+export const iconNames: readonly string[] = Object.keys(glyphs);
+
+function isUrl(name: string): boolean {
+  return /^(https?:)?\/\/|^\/|^data:image\//.test(name);
+}
+
+/** The built-in icon for a name or a URL. A custom `Icon` component can fall back to it. */
+export function DefaultIcon({ name, className }: NamedIconProps) {
+  if (isUrl(name)) return <img className={['cab-icon-image', className].filter(Boolean).join(' ')} src={name} alt="" width={16} height={16} />;
+  const Glyph = glyphs[name] ?? kindIcons.other;
+  return <Glyph className={className} />;
+}
+
+/** An icon by name. It uses the `Icon` component of the customization when there is one. */
+export function Icon(props: NamedIconProps) {
+  const Custom = useCustomComponents().Icon;
+  return Custom ? <Custom {...props} /> : <DefaultIcon {...props} />;
+}

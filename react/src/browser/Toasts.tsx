@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CloseIcon } from '../icons';
+import { useLabels } from '../customize';
+import { Icon } from '../icons';
+
+export type ToastTone = 'error' | 'info';
 
 export interface Toast {
   id: number;
   message: string;
+  tone: ToastTone;
 }
 
 const lifetime = 8000;
@@ -16,9 +20,9 @@ export function useToasts() {
   const dismiss = useCallback((id: number) => setToasts((toasts) => toasts.filter((toast) => toast.id !== id)), []);
 
   const push = useCallback(
-    (message: string) => {
+    (message: string, tone: ToastTone = 'error') => {
       const id = nextId.current++;
-      setToasts((toasts) => [...toasts, { id, message }]);
+      setToasts((toasts) => [...toasts, { id, message, tone }]);
       const timer = setTimeout(() => {
         timers.current.delete(timer);
         dismiss(id);
@@ -37,13 +41,14 @@ export function useToasts() {
 }
 
 export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
+  const labels = useLabels();
   return (
     <div className="cab-toasts" role="alert">
       {toasts.map((toast) => (
-        <div key={toast.id} className="cab-toast">
+        <div key={toast.id} className="cab-toast" data-tone={toast.tone}>
           <span>{toast.message}</span>
-          <button type="button" className="cab-icon-button" onClick={() => onDismiss(toast.id)} aria-label="Dismiss">
-            <CloseIcon />
+          <button type="button" className="cab-icon-button" onClick={() => onDismiss(toast.id)} aria-label={labels.dismiss}>
+            <Icon name="close" />
           </button>
         </div>
       ))}

@@ -1,11 +1,10 @@
-import { type ComponentType, createContext, type ReactNode, useContext, useMemo } from 'react';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import type { CabinetClient } from './client';
-import type { EntryData } from './types';
+import { type Customization, CustomizationScope, type SourcePreviews, useCustomization } from './customize';
+
+export type { SourcePreviews } from './customize';
 
 export type Theme = 'light' | 'dark' | 'auto';
-
-/** Previews for entries of a source, by source name, such as `youtube`. */
-export type SourcePreviews = Record<string, ComponentType<{ entry: EntryData }>>;
 
 export interface CabinetContextValue {
   client: CabinetClient;
@@ -15,17 +14,21 @@ export interface CabinetContextValue {
 
 const CabinetContext = createContext<CabinetContextValue | null>(null);
 
-export interface CabinetProviderProps {
+export interface CabinetProviderProps extends Customization {
   client: CabinetClient;
-  previews?: SourcePreviews;
   /** `auto` follows the system's dark mode. Default: `light`. */
   theme?: Theme;
   children?: ReactNode;
 }
 
-export function CabinetProvider({ client, previews, theme = 'light', children }: CabinetProviderProps) {
-  const value = useMemo(() => ({ client, previews: previews ?? {}, theme }), [client, previews, theme]);
-  return <CabinetContext.Provider value={value}>{children}</CabinetContext.Provider>;
+export function CabinetProvider({ client, theme = 'light', children, ...customization }: CabinetProviderProps) {
+  const custom = useCustomization(customization);
+  const value = useMemo(() => ({ client, previews: custom.previews, theme }), [client, custom.previews, theme]);
+  return (
+    <CabinetContext.Provider value={value}>
+      <CustomizationScope value={custom}>{children}</CustomizationScope>
+    </CabinetContext.Provider>
+  );
 }
 
 export function useCabinet(): CabinetContextValue {

@@ -1,8 +1,10 @@
 import { type HTMLAttributes, type KeyboardEvent, type MouseEvent, useRef, useState } from 'react';
+import { type ItemProps, useCustomization, useLabels } from '../customize';
 import { formatDate, humanSize, isPlayable, thumbnailOf } from '../format';
-import { FolderIcon, KindIcon, LockedFolderIcon, MoreIcon, PlayIcon } from '../icons';
-import type { EntryData } from '../types';
+import { Icon } from '../icons';
+import type { FolderInfo } from '../types';
 import { type Item, itemName } from './items';
+import { SyncBadge } from './SyncBadge';
 import type { View } from './Toolbar';
 
 export interface ItemViewProps {
@@ -20,48 +22,97 @@ export interface ItemViewProps {
 }
 
 export function ItemView({ item, view, thumbnail, selected, disabled, renaming, dropping, events, onMore, onRename }: ItemViewProps) {
+  const { components, slots } = useCustomization();
   const name = itemName(item);
+  const Badge = slots.tileBadge;
+  const Footer = slots.tileFooter;
+  const props: ItemProps = {
+    item,
+    view,
+    name,
+    selected,
+    disabled,
+    dropping,
+    thumbnail: imageOf(item, thumbnail),
+    attributes: {
+      role: 'option',
+      tabIndex: 0,
+      'aria-selected': selected,
+      'aria-disabled': disabled || undefined,
+      'data-key': item.key,
+      title: name,
+      ...events,
+    },
+    rename: renaming ? <RenameInput name={item.type === 'folder' ? item.folder.name : name} onDone={onRename} /> : null,
+    badges: (
+      <>
+        {item.type === 'entry' && item.entry.sync && <SyncBadge state={item.entry.sync.state} />}
+        {Badge && <Badge item={item} view={view} />}
+      </>
+    ),
+    footer: Footer ? <Footer item={item} view={view} /> : null,
+    onMore,
+  };
+  const Custom = view === 'grid' ? components.Tile : components.Row;
+  return Custom ? <Custom {...props} /> : <DefaultItem {...props} />;
+}
+
+function DefaultItem({ item, view, name, dropping, thumbnail, attributes, rename, badges, footer, onMore }: ItemProps) {
+  const labels = useLabels();
   return (
-    <div
-      className={`cab-item cab-${view === 'grid' ? 'tile' : 'row'}`}
-      role="option"
-      tabIndex={0}
-      aria-selected={selected}
-      aria-disabled={disabled || undefined}
-      data-key={item.key}
-      data-drop={dropping || undefined}
-      title={name}
-      {...events}
-    >
+    <div className={`cab-item cab-${view === 'grid' ? 'tile' : 'row'}`} data-type={item.type} data-drop={dropping || undefined} {...attributes}>
       <div className="cab-thumb">
-        {item.type === 'folder' ? <FolderGlyph editable={item.folder.editable} /> : <EntryThumb entry={item.entry} variant={thumbnail} />}
+        {item.type === 'folder' ? <FolderGlyph folder={item.folder} /> : <Thumb item={item} source={thumbnail} />}
+        <span className="cab-badges">{badges}</span>
       </div>
-      <div className="cab-name">{renaming ? <RenameInput name={item.type === 'folder' ? item.folder.name : name} onDone={onRename} /> : name}</div>
+      <div className="cab-name">{rename ?? name}</div>
       {view === 'list' && <Columns item={item} />}
-      <button type="button" className="cab-more cab-icon-button" tabIndex={-1} aria-label={`Actions for ${name}`} onClick={onMore}>
-        <MoreIcon />
+      {footer && <div className="cab-tile-footer">{footer}</div>}
+      <button type="button" className="cab-more cab-icon-button" tabIndex={-1} aria-label={labels.actionsFor(name)} onClick={onMore}>
+        <Icon name="more" />
       </button>
     </div>
   );
 }
 
-function FolderGlyph({ editable }: { editable: boolean }) {
-  return editable ? <FolderIcon className="cab-folder-icon" /> : <LockedFolderIcon className="cab-folder-icon" aria-label="Fixed folder" />;
+function imageOf(item: Item, variant: string | undefined): string | null {
+  if (item.type === 'entry') return thumbnailOf(item.entry, variant);
+  if (item.type === 'remote') return item.remote.thumbnail_url;
+  return null;
 }
 
-function EntryThumb({ entry, variant }: { entry: EntryData; variant: string | undefined }) {
-  const source = thumbnailOf(entry, variant);
+function FolderGlyph({ folder }: { folder: FolderInfo }) {
+  const labels = useLabels();
+  if (folder.kind === 'mount') return <span className="cab-folder-icon" title={labels.mountFolder}><Icon name="mount" /></span>;
+  if (folder.kind === 'feed') return <span className="cab-folder-icon" title={labels.feedFolder}><Icon name="feed" /></span>;
+  if (folder.editable) return <span className="cab-folder-icon"><Icon name="folder" /></span>;
+  return (
+    <span className="cab-folder-icon" role="img" aria-label={labels.fixedFolder}>
+      <Icon name="locked-folder" />
+    </span>
+  );
+}
+
+function Thumb({ item, source }: { item: Exclude<Item, { type: 'folder' }>; source: string | null }) {
   const [failed, setFailed] = useState<string | null>(null);
+  const kind = item.type === 'entry' ? item.entry.kind : item.remote.kind;
   return (
     <>
       {source && failed !== source ? (
         <img src={source} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(source)} />
       ) : (
-        <KindIcon kind={entry.kind} className="cab-kind-icon" />
+        <span className="cab-kind-icon">
+          <Icon name={kind} />
+        </span>
       )}
-      {isPlayable(entry) && (
+      {item.type === 'entry' && isPlayable(item.entry) && (
         <span className="cab-play-badge" aria-hidden="true">
-          <PlayIcon />
+          <Icon name="play" />
+        </span>
+      )}
+      {item.type === 'remote' && (
+        <span className="cab-remote-badge" aria-hidden="true">
+          <Icon name="cloud" />
         </span>
       )}
     </>
@@ -69,26 +120,37 @@ function EntryThumb({ entry, variant }: { entry: EntryData; variant: string | un
 }
 
 function Columns({ item }: { item: Item }) {
-  if (item.type === 'folder') {
-    return (
-      <>
-        <span className="cab-col cab-col-kind">Folder</span>
-        <span className="cab-col cab-col-size" />
-        <span className="cab-col cab-col-date" />
-      </>
-    );
+  const labels = useLabels();
+  switch (item.type) {
+    case 'folder':
+      return (
+        <>
+          <span className="cab-col cab-col-kind">{labels.folder}</span>
+          <span className="cab-col cab-col-size" />
+          <span className="cab-col cab-col-date" />
+        </>
+      );
+    case 'entry':
+      return (
+        <>
+          <span className="cab-col cab-col-kind">{labels.kindName(item.entry.kind)}</span>
+          <span className="cab-col cab-col-size">{item.entry.size === null ? '' : humanSize(item.entry.size)}</span>
+          <span className="cab-col cab-col-date">{formatDate(item.entry.created_at)}</span>
+        </>
+      );
+    case 'remote':
+      return (
+        <>
+          <span className="cab-col cab-col-kind">{labels.kindName(item.remote.kind)}</span>
+          <span className="cab-col cab-col-size">{item.remote.size === null ? '' : humanSize(item.remote.size)}</span>
+          <span className="cab-col cab-col-date">{item.remote.modified ? formatDate(item.remote.modified) : ''}</span>
+        </>
+      );
   }
-  const { entry } = item;
-  return (
-    <>
-      <span className="cab-col cab-col-kind">{entry.kind}</span>
-      <span className="cab-col cab-col-size">{entry.size === null ? '' : humanSize(entry.size)}</span>
-      <span className="cab-col cab-col-date">{formatDate(entry.created_at)}</span>
-    </>
-  );
 }
 
 function RenameInput({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
+  const labels = useLabels();
   const done = useRef(false);
 
   function finish(value: string | null) {
@@ -106,7 +168,7 @@ function RenameInput({ name, onDone }: { name: string; onDone: (name: string | n
   return (
     <input
       className="cab-rename"
-      aria-label="New name"
+      aria-label={labels.newName}
       defaultValue={name}
       autoFocus
       onFocus={(event) => selectStem(event.currentTarget)}

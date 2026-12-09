@@ -388,7 +388,7 @@ A remote item:
 
 ```json
 { "id": "01ABC…", "parent": "01PQR…", "name": "front.jpg", "folder": false, "kind": "image",
-  "mime": "image/jpeg", "size": 2516582, "version": "\"c:{…},2\"", "modified": 1765366800,
+  "mime": "image/jpeg", "size": 2516582, "version": "\"c:{…},2\"", "modified": "2026-12-10T09:00:00Z",
   "web_url": "https://acme.sharepoint.com/…" }
 ```
 
@@ -583,7 +583,7 @@ All routes are under `CABINET_PREFIX` (default `/cabinet`). Bodies are JSON, exc
 | `GET /folders` | `path`, `search`, `cursor` | `Listing` | View |
 | `POST /folders` | `{ parent, name }` | 201 `FolderInfo` | Create |
 | `PATCH /folders` | `{ path, name? , parent? }` | `FolderInfo` | Update |
-| `DELETE /folders` | `{ path }` | 204 | Delete |
+| `DELETE /folders` | `{ path }`, or the query `path` | 204 | Delete |
 | `POST /entries` | multipart `folder`, `file` | 201 `Stored` | Create |
 | `POST /links` | `{ folder, url, name? }` | 201 `Stored` | Create |
 | `POST /remote-entries` | `{ connection, item, folder? }` | 201 `Stored` | Create |
@@ -595,6 +595,7 @@ All routes are under `CABINET_PREFIX` (default `/cabinet`). Bodies are JSON, exc
 | `GET /entries/{id}/download` | | the bytes, as an attachment | View |
 | `GET /entries/{id}/variants/{variant}` | | the bytes, or a redirect | View |
 | `POST /actions/{action}` | `{ entries: [id…], input? }` | `ActionResult` | Run |
+| `GET /connectors` | | `ConnectorInfo[]` | View |
 | `GET /connections` | | `ConnectionData[]` | Manage |
 | `POST /connections` | `{ connector, name, mount, config, credentials, rules?, policy? }` | 201 `ConnectionData` | Manage |
 | `PATCH /connections/{id}` | `{ name?, rules?, policy? }` | `ConnectionData` | Manage |
@@ -609,10 +610,10 @@ with 422. Not allowed: 403 `this action is not allowed`. Unknown entry: 404 `no 
 
 ### 13.2 JSON types
 
-`packages/react/src/types.ts` is normative for all types. Changes for version 2:
+`react/src/types.ts` is normative for all types. Changes for version 2:
 
 - `EntryData` gets:
-  - `sync: { state, connection, synced_at, version } | null`
+  - `sync: { state, connection, synced_at, version, error: string | null } | null`. `error` is `metadata.error.message` in `failed`.
   - `extra: Record<string, unknown>` (section 14.3)
 - `EntryDetails` replaces `usages` with `references: ReferenceData[]`.
 - `ReferenceData`:
@@ -631,6 +632,18 @@ with 422. Not allowed: 403 `this action is not allowed`. Unknown entry: 404 `no 
 - `ConnectionData`:
   `{ id, connector, name, mount, state, error, synced_at, policy, rules, capabilities }`. It never
   has credentials.
+- `ConnectorInfo`:
+  `{ name, label, oauth: boolean, capabilities: string[], config: ConnectorField[], credentials: ConnectorField[] }`.
+  `ConnectorField`: `{ name, label, type: text | password | number | textarea, required: boolean }`.
+  Fields of the file-system connectors:
+  - `sftp`, `ftp`: config `host`, `port`, `username`, `root`. Credentials `password`, and `private_key` for `sftp`.
+  - `webdav`: config `url`, `username`. Credentials `password`.
+  - `s3`: config `bucket`, `region`, `endpoint`, `root`. Credentials `key`, `secret`.
+- Remote folders are in `Listing.folders` with `kind` `mount`. `Listing.remote` holds files only.
+- A later page (`cursor`) is a full `Listing`. The client appends its `folders`, `entries` and `remote`.
+- Validation errors use these keys: `input.{name}` for actions; `name`, `mount`, `config.{key}`,
+  `credentials.{key}` for connections.
+- `POST /actions/{action}` gets `input` as an object. `copy-to-cabinet` takes `input.folder`.
 - All timestamps in JSON are ISO 8601 strings in UTC, such as `2026-12-10T09:00:00Z`.
 
 ### 13.3 Access

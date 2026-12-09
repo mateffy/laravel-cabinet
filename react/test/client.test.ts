@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CabinetError, createClient } from '../src/client';
+import { type CabinetClient, CabinetError, createClient } from '../src/client';
 import { listing } from './fixtures';
 
 function respond(status: number, body?: unknown) {
@@ -100,5 +100,68 @@ describe('createClient', () => {
     expect(sent.headers.Accept).toBe('application/json');
     expect(sent.body?.get('folder')).toBe('logos');
     expect((sent.body?.get('file') as File).name).toBe('logo.png');
+  });
+
+  it('lists the next page with the cursor', async () => {
+    const fetch = respond(200, listing());
+    await createClient({ fetch }).list('connections/marketing', { cursor: 'page 2' });
+    expect(fetch.mock.calls[0]![0]).toBe('/cabinet/folders?path=connections%2Fmarketing&cursor=page+2');
+  });
+
+  it('sends the folder path in the body of a folder delete', async () => {
+    const fetch = respond(204);
+    await createClient({ fetch }).deleteFolder('drafts');
+    expect(fetch.mock.calls[0]![0]).toBe('/cabinet/folders?path=drafts');
+    expect(fetch.mock.calls[0]![1]?.body).toBe(JSON.stringify({ path: 'drafts' }));
+  });
+
+  it.each([
+    ['duplicateEntry', (client: CabinetClient) => client.duplicateEntry('01JACME', 'shared'), 'POST', '/cabinet/entries/01JACME/duplicates', { folder: 'shared' }],
+    ['duplicateEntry without a folder', (client: CabinetClient) => client.duplicateEntry('01JACME'), 'POST', '/cabinet/entries/01JACME/duplicates', {}],
+    [
+      'addRemote',
+      (client: CabinetClient) => client.addRemote('01JCONN', 'DRIVEITEM1', 'connections/marketing'),
+      'POST',
+      '/cabinet/remote-entries',
+      { connection: '01JCONN', item: 'DRIVEITEM1', folder: 'connections/marketing' },
+    ],
+    [
+      'runAction',
+      (client: CabinetClient) => client.runAction('send-to-client', ['a', 'b'], { channel: 'mail' }),
+      'POST',
+      '/cabinet/actions/send-to-client',
+      { entries: ['a', 'b'], input: { channel: 'mail' } },
+    ],
+    ['runAction without input', (client: CabinetClient) => client.runAction('refresh', ['a']), 'POST', '/cabinet/actions/refresh', { entries: ['a'] }],
+    ['connections', (client: CabinetClient) => client.connections(), 'GET', '/cabinet/connections', undefined],
+    [
+      'createConnection',
+      (client: CabinetClient) =>
+        client.createConnection({ connector: 'webdav', name: 'Globex', mount: 'connections/globex', config: { url: 'https://dav.globex.example' }, credentials: { password: 'secret' } }),
+      'POST',
+      '/cabinet/connections',
+      { connector: 'webdav', name: 'Globex', mount: 'connections/globex', config: { url: 'https://dav.globex.example' }, credentials: { password: 'secret' } },
+    ],
+    ['updateConnection', (client: CabinetClient) => client.updateConnection('01JCONN', { name: 'Brand' }), 'PATCH', '/cabinet/connections/01JCONN', { name: 'Brand' }],
+    ['deleteConnection', (client: CabinetClient) => client.deleteConnection('01JCONN', { deleteEntries: true }), 'DELETE', '/cabinet/connections/01JCONN', { delete_entries: true }],
+    ['deleteConnection that keeps entries', (client: CabinetClient) => client.deleteConnection('01JCONN'), 'DELETE', '/cabinet/connections/01JCONN', { delete_entries: false }],
+    ['syncConnection', (client: CabinetClient) => client.syncConnection('01JCONN'), 'POST', '/cabinet/connections/01JCONN/sync', undefined],
+  ] as const)('sends %s to the spec route', async (_name, call, method, url, body) => {
+    const fetch = respond(200, {});
+    await call(createClient({ fetch }));
+    const [sentUrl, init] = fetch.mock.calls[0]!;
+    expect(sentUrl).toBe(url);
+    expect(init?.method).toBe(method);
+    expect(init?.body).toBe(body === undefined ? undefined : JSON.stringify(body));
+  });
+
+  it('resolves an accepted sync without a body', async () => {
+    await expect(createClient({ fetch: respond(202) }).syncConnection('01JCONN')).resolves.toBeUndefined();
+  });
+
+  it('builds the connect and thumbnail URLs', () => {
+    const client = createClient({ prefix: '/files' });
+    expect(client.connectUrl('dropbox', 'Acme Dropbox', 'connections/acme')).toBe('/files/connections/connect/dropbox?name=Acme+Dropbox&mount=connections%2Facme');
+    expect(client.thumbnailUrl('01JCONN', 'id:a/b', 320)).toBe('/files/connections/01JCONN/thumbnails/id%3Aa%2Fb?size=320');
   });
 });

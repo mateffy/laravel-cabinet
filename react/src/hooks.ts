@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CabinetError } from './client';
 import { useCabinet } from './context';
+import { appendPage } from './browser/items';
 import type { EntryData, Listing, Stored } from './types';
 
 export function asCabinetError(error: unknown): CabinetError {
@@ -17,6 +18,9 @@ export interface FolderState {
   loading: boolean;
   error: CabinetError | null;
   refresh: () => void;
+  /** Loads the next page when `listing.cursor` is set. The page is added to `listing`. */
+  loadMore: () => void;
+  loadingMore: boolean;
 }
 
 /** The listing of the folder at `path` (`''` is the root). It keeps the last listing while loading. */
@@ -24,15 +28,19 @@ export function useFolder(path: string, { search = '' }: { search?: string } = {
   const { client } = useCabinet();
   const [listing, setListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<CabinetError | null>(null);
   const [version, setVersion] = useState(0);
+  const more = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
+    more.current?.abort();
     setLoading(true);
+    setLoadingMore(false);
     client.list(path, { search, signal: controller.signal }).then(
       (listing) => {
-        setListing(listing);
+        setListing(withDefaults(listing));
         setError(null);
         setLoading(false);
       },
@@ -46,7 +54,30 @@ export function useFolder(path: string, { search = '' }: { search?: string } = {
   }, [client, path, search, version]);
 
   const refresh = useCallback(() => setVersion((version) => version + 1), []);
-  return { listing, loading, error, refresh };
+
+  const loadMore = useCallback(() => {
+    if (!listing?.cursor || more.current) return;
+    const controller = new AbortController();
+    more.current = controller;
+    setLoadingMore(true);
+    client
+      .list(listing.folder.path, { search, cursor: listing.cursor, signal: controller.signal })
+      .then(
+        (page) => setListing((current) => (current?.folder.path === page.folder.path ? appendPage(current, withDefaults(page)) : current)),
+        (error: unknown) => controller.signal.aborted || setError(asCabinetError(error)),
+      )
+      .finally(() => {
+        if (more.current === controller) more.current = null;
+        setLoadingMore(false);
+      });
+  }, [client, listing, search]);
+
+  return { listing, loading, error, refresh, loadMore, loadingMore };
+}
+
+/** Fills the fields of version 2, so a server of version 1 still works. */
+function withDefaults(listing: Listing): Listing {
+  return { ...listing, remote: listing.remote ?? [], cursor: listing.cursor ?? null, actions: listing.actions ?? [] };
 }
 
 export interface UploadItem {

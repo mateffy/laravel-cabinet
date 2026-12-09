@@ -1,11 +1,12 @@
 import { type KeyboardEvent, useId, useRef, useState } from 'react';
 import { useCabinet } from './context';
+import { type Customization, CustomizationScope, useCustomization } from './customize';
 import { FilePicker } from './FilePicker';
 import { thumbnailOf } from './format';
-import { CloseIcon, DragIcon, KindIcon } from './icons';
+import { Icon } from './icons';
 import type { EntryData, Kind } from './types';
 
-export interface FileInputProps<V extends string = string> {
+export interface FileInputProps<V extends string = string> extends Customization {
   value: EntryData[];
   onChange: (entries: EntryData[]) => void;
   root?: string;
@@ -19,7 +20,10 @@ export interface FileInputProps<V extends string = string> {
   className?: string;
 }
 
-/** A form field holding a list of entries. Drag the cards, or press Alt and an arrow key, to reorder. */
+/**
+ * A form field holding a list of entries, such as the entries of a reference role. Drag the cards,
+ * or press Alt and an arrow key, to reorder. Remote files that the user picks become entries first.
+ */
 export function FileInput<V extends string = string>({
   value,
   onChange,
@@ -31,8 +35,12 @@ export function FileInput<V extends string = string>({
   thumbnail,
   disabled,
   className,
+  ...customization
 }: FileInputProps<V>) {
   const { theme } = useCabinet();
+  const custom = useCustomization(customization);
+  const { labels } = custom;
+  const Footer = custom.slots.inputFooter;
   const labelId = useId();
   const [picking, setPicking] = useState(false);
   const dragging = useRef<number | null>(null);
@@ -61,6 +69,7 @@ export function FileInput<V extends string = string>({
   }
 
   return (
+    <CustomizationScope value={custom}>
     <div className={['cab-root cab-input', className].filter(Boolean).join(' ')} data-theme={theme} role="group" aria-labelledby={label ? labelId : undefined}>
       {label && (
         <span id={labelId} className="cab-input-label">
@@ -92,7 +101,7 @@ export function FileInput<V extends string = string>({
               }}
               onKeyDown={(event) => onCardKeyDown(event, index)}
             >
-              {value.length > 1 && <DragIcon className="cab-card-handle" />}
+              {value.length > 1 && <span className="cab-card-handle"><Icon name="drag" /></span>}
               <CardThumb entry={entry} variant={thumbnail} />
               <span className="cab-card-name">{entry.name}</span>
               {name && <input type="hidden" name={`${name}[]`} value={entry.id} />}
@@ -100,18 +109,19 @@ export function FileInput<V extends string = string>({
                 type="button"
                 className="cab-icon-button"
                 disabled={disabled}
-                aria-label={`Remove ${entry.name}`}
+                aria-label={labels.remove(entry.name)}
                 onClick={() => onChange(value.filter((item) => item.id !== entry.id))}
               >
-                <CloseIcon />
+                <Icon name="close" />
               </button>
             </li>
           ))}
         </ul>
       )}
       <button type="button" className="cab-button" disabled={disabled || full} onClick={() => setPicking(true)}>
-        {max === 1 && value.length > 0 ? 'Replace file' : 'Choose files'}
+        {max === 1 && value.length > 0 ? labels.replaceFile : labels.chooseFiles}
       </button>
+      {Footer && <Footer value={value} onChange={onChange} disabled={disabled ?? false} />}
       <FilePicker
         open={picking}
         onClose={() => setPicking(false)}
@@ -122,12 +132,13 @@ export function FileInput<V extends string = string>({
         thumbnail={thumbnail}
       />
     </div>
+    </CustomizationScope>
   );
 }
 
 function CardThumb({ entry, variant }: { entry: EntryData; variant: string | undefined }) {
   const source = thumbnailOf(entry, variant);
   return (
-    <span className="cab-card-thumb">{source ? <img src={source} alt="" loading="lazy" draggable={false} /> : <KindIcon kind={entry.kind} />}</span>
+    <span className="cab-card-thumb">{source ? <img src={source} alt="" loading="lazy" draggable={false} /> : <Icon name={entry.kind} />}</span>
   );
 }

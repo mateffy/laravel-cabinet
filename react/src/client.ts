@@ -1,4 +1,14 @@
-import type { EntryData, EntryDetails, EntryUpdate, Listing, Stored } from './types';
+import type {
+  ActionResult,
+  ConnectionData,
+  ConnectionUpdate,
+  EntryData,
+  EntryDetails,
+  EntryUpdate,
+  Listing,
+  NewConnection,
+  Stored,
+} from './types';
 
 export interface ClientOptions {
   /** Where the HTTP API is mounted. Default: `/cabinet`. */
@@ -17,6 +27,8 @@ export interface UploadOptions {
 
 export interface ListOptions {
   search?: string;
+  /** The `cursor` of the previous page. */
+  cursor?: string | null;
   signal?: AbortSignal;
 }
 
@@ -41,10 +53,23 @@ export interface CabinetClient {
   deleteFolder(path: string): Promise<void>;
   upload(folder: string, file: File, options?: UploadOptions): Promise<Stored>;
   addLink(folder: string, url: string, name?: string): Promise<Stored>;
+  /** Makes an entry for a remote file, or returns the entry that exists. */
+  addRemote(connection: string, item: string, folder?: string): Promise<Stored>;
   entry(id: string): Promise<EntryDetails>;
   updateEntry(id: string, update: EntryUpdate): Promise<EntryData>;
-  copyEntry(id: string, folder: string): Promise<EntryData>;
+  /** Makes a copy of the entry and its bytes, in `folder` or in the entry's folder. */
+  duplicateEntry(id: string, folder?: string): Promise<EntryData>;
   deleteEntry(id: string): Promise<void>;
+  runAction(action: string, entries: string[], input?: Record<string, unknown>): Promise<ActionResult>;
+  connections(): Promise<ConnectionData[]>;
+  createConnection(connection: NewConnection): Promise<ConnectionData>;
+  updateConnection(id: string, update: ConnectionUpdate): Promise<ConnectionData>;
+  /** Without `deleteEntries`, the entries of the connection become local entries. */
+  deleteConnection(id: string, options?: { deleteEntries?: boolean }): Promise<void>;
+  syncConnection(id: string): Promise<void>;
+  /** The URL that starts the OAuth flow of a connector. Open it in the window. */
+  connectUrl(connector: string, name: string, mount: string): string;
+  thumbnailUrl(connection: string, item: string, size?: number): string;
 }
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -106,18 +131,34 @@ export function createClient(options: ClientOptions = {}): CabinetClient {
     });
   }
 
+  const entryPath = (id: string) => `/entries/${encodeURIComponent(id)}`;
+  const connectionPath = (id: string) => `/connections/${encodeURIComponent(id)}`;
+
   return {
-    list: (path, { search, signal } = {}) => request('GET', `/folders?${query({ path, search })}`, undefined, signal),
+    list: (path, { search, cursor, signal } = {}) =>
+      request('GET', `/folders?${query({ path, search, cursor: cursor ?? undefined })}`, undefined, signal),
     createFolder: (parent, name) => request('POST', '/folders', { parent, name }),
     renameFolder: (path, name) => request('PATCH', '/folders', { path, name }),
     moveFolder: (path, parent) => request('PATCH', '/folders', { path, parent }),
-    deleteFolder: (path) => request('DELETE', `/folders?${query({ path })}`),
+    // The spec sends the path in the body. The query keeps servers of version 1 working.
+    deleteFolder: (path) => request('DELETE', `/folders?${query({ path })}`, { path }),
     upload,
     addLink: (folder, url, name) => request('POST', '/links', { folder, url, name }),
-    entry: (id) => request('GET', `/entries/${encodeURIComponent(id)}`),
-    updateEntry: (id, update) => request('PATCH', `/entries/${encodeURIComponent(id)}`, update),
-    copyEntry: (id, folder) => request('POST', `/entries/${encodeURIComponent(id)}/copies`, { folder }),
-    deleteEntry: (id) => request('DELETE', `/entries/${encodeURIComponent(id)}`),
+    addRemote: (connection, item, folder) => request('POST', '/remote-entries', { connection, item, folder }),
+    entry: (id) => request('GET', entryPath(id)),
+    updateEntry: (id, update) => request('PATCH', entryPath(id), update),
+    duplicateEntry: (id, folder) => request('POST', `${entryPath(id)}/duplicates`, folder === undefined ? {} : { folder }),
+    deleteEntry: (id) => request('DELETE', entryPath(id)),
+    runAction: (action, entries, input) =>
+      request('POST', `/actions/${encodeURIComponent(action)}`, input === undefined ? { entries } : { entries, input }),
+    connections: () => request('GET', '/connections'),
+    createConnection: (connection) => request('POST', '/connections', connection),
+    updateConnection: (id, update) => request('PATCH', connectionPath(id), update),
+    deleteConnection: (id, { deleteEntries = false } = {}) => request('DELETE', connectionPath(id), { delete_entries: deleteEntries }),
+    syncConnection: (id) => request('POST', `${connectionPath(id)}/sync`),
+    connectUrl: (connector, name, mount) => `${prefix}/connections/connect/${encodeURIComponent(connector)}?${query({ name, mount })}`,
+    thumbnailUrl: (connection, item, size) =>
+      `${prefix}${connectionPath(connection)}/thumbnails/${encodeURIComponent(item)}${size === undefined ? '' : `?size=${size}`}`,
   };
 }
 

@@ -1,21 +1,26 @@
-import { useOptionalCabinet } from './context';
+import { type Customization, CustomizationScope, useCustomization, useLabels } from './customize';
 import { safeHref } from './format';
-import { DownloadIcon, KindIcon, LinkIcon } from './icons';
+import { Icon } from './icons';
 import type { EntryData } from './types';
 
-export interface FilePreviewProps {
+export interface FilePreviewProps extends Customization {
   entry: EntryData;
   className?: string;
 }
 
-/** Shows an entry: the image, a player, the PDF, the source's embed, or its icon. */
-export function FilePreview({ entry, className }: FilePreviewProps) {
-  const previews = useOptionalCabinet()?.previews;
-  const Custom = previews?.[entry.source];
+/**
+ * Shows an entry: the image, a player, the PDF, the source's embed, or its icon. A preview for the
+ * entry's source wins over the `Preview` component, which wins over the built-in view.
+ */
+export function FilePreview({ entry, className, ...customization }: FilePreviewProps) {
+  const custom = useCustomization(customization);
+  const Custom = custom.previews[entry.source] ?? custom.components.Preview;
   return (
-    <div className={['cab-preview', `cab-preview-${entry.preview.type}`, className].filter(Boolean).join(' ')}>
-      {Custom ? <Custom entry={entry} /> : <Builtin entry={entry} />}
-    </div>
+    <CustomizationScope value={custom}>
+      <div className={['cab-preview', `cab-preview-${entry.preview.type}`, className].filter(Boolean).join(' ')}>
+        {Custom ? <Custom entry={entry} /> : <Builtin entry={entry} />}
+      </div>
+    </CustomizationScope>
   );
 }
 
@@ -63,7 +68,7 @@ function LinkPreview({ entry, url }: { entry: EntryData; url: string }) {
   const { title, author, thumbnail } = entry.info;
   return (
     <a className="cab-preview-link" href={safeHref(url)} target="_blank" rel="noopener noreferrer">
-      {thumbnail ? <img src={thumbnail} alt="" /> : <LinkIcon className="cab-preview-link-icon" />}
+      {thumbnail ? <img src={thumbnail} alt="" /> : <Icon name="link" className="cab-preview-link-icon" />}
       <span className="cab-preview-link-text">
         <strong>{title ?? entry.name}</strong>
         {author && <span>{author}</span>}
@@ -74,13 +79,18 @@ function LinkPreview({ entry, url }: { entry: EntryData; url: string }) {
 }
 
 function NoPreview({ entry }: { entry: EntryData }) {
+  const labels = useLabels();
   return (
     <div className="cab-preview-none">
-      <KindIcon kind={entry.kind} className="cab-preview-none-icon" />
+      {entry.info.thumbnail ? (
+        <img className="cab-preview-image" src={entry.info.thumbnail} alt="" />
+      ) : (
+        <Icon name={entry.kind} className="cab-preview-none-icon" />
+      )}
       <span className="cab-preview-none-name">{entry.name}</span>
       {entry.download_url && (
         <a className="cab-button" href={entry.download_url} download={entry.name}>
-          <DownloadIcon /> Download
+          <Icon name="download" /> {labels.download}
         </a>
       )}
     </div>

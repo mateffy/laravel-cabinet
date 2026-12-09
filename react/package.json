@@ -1,6 +1,6 @@
 {
   "name": "@laravel-cabinet/react",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "React components for laravel-cabinet: a file browser, a file picker, and a form field.",
   "license": "MIT",
   "type": "module",

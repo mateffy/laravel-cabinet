@@ -1,14 +1,19 @@
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useRef, useState } from 'react';
+import { useLabels, type View } from '../customize';
 import { acceptAttribute, acceptsLinks, acceptsUploads } from '../format';
-import { GridIcon, LinkIcon, ListIcon, NewFolderIcon, SearchIcon, UploadIcon } from '../icons';
+import { Icon } from '../icons';
 import type { Rules } from '../types';
 
-export type View = 'grid' | 'list';
+export type { View } from '../customize';
 
 export interface ToolbarProps {
   rules: Rules | null;
+  /** Mounts and feeds: no new folders, uploads, or links. */
+  readOnly: boolean;
   search: string;
   view: View;
+  start?: ReactNode;
+  end?: ReactNode;
   onSearch: (search: string) => void;
   onView: (view: View) => void;
   onNewFolder: () => void;
@@ -17,20 +22,24 @@ export interface ToolbarProps {
   onAddLink: (url: string) => Promise<boolean>;
 }
 
-export function Toolbar({ rules, search, view, onSearch, onView, onNewFolder, onUpload, onAddLink }: ToolbarProps) {
+export function Toolbar({ rules, readOnly, search, view, start, end, onSearch, onView, onNewFolder, onUpload, onAddLink }: ToolbarProps) {
+  const labels = useLabels();
   const fileInput = useRef<HTMLInputElement>(null);
   const [linking, setLinking] = useState(false);
 
   return (
     <div className="cab-toolbar">
       <div className="cab-toolbar-actions">
-        <button type="button" className="cab-button" onClick={onNewFolder}>
-          <NewFolderIcon /> New folder
-        </button>
-        {(!rules || acceptsUploads(rules)) && (
+        {start}
+        {!readOnly && (
+          <button type="button" className="cab-button" onClick={onNewFolder}>
+            <Icon name="new-folder" /> {labels.newFolder}
+          </button>
+        )}
+        {!readOnly && (!rules || acceptsUploads(rules)) && (
           <>
             <button type="button" className="cab-button" onClick={() => fileInput.current?.click()}>
-              <UploadIcon /> Upload
+              <Icon name="upload" /> {labels.upload}
             </button>
             <input
               ref={fileInput}
@@ -45,32 +54,34 @@ export function Toolbar({ rules, search, view, onSearch, onView, onNewFolder, on
             />
           </>
         )}
-        {(!rules || acceptsLinks(rules)) && (
+        {!readOnly && (!rules || acceptsLinks(rules)) && (
           <button type="button" className="cab-button" aria-expanded={linking} onClick={() => setLinking(!linking)}>
-            <LinkIcon /> Add link
+            <Icon name="link" /> {labels.addLink}
           </button>
         )}
       </div>
       <div className="cab-toolbar-end">
+        {end}
         <label className="cab-search">
-          <SearchIcon />
-          <input type="search" placeholder="Search" aria-label="Search this folder" value={search} onChange={(event) => onSearch(event.currentTarget.value)} />
+          <Icon name="search" />
+          <input type="search" placeholder={labels.search} aria-label={labels.searchLabel} value={search} onChange={(event) => onSearch(event.currentTarget.value)} />
         </label>
-        <div className="cab-segmented" role="group" aria-label="View">
-          <button type="button" className="cab-icon-button" aria-pressed={view === 'grid'} aria-label="Grid" onClick={() => onView('grid')}>
-            <GridIcon />
+        <div className="cab-segmented" role="group" aria-label={labels.view}>
+          <button type="button" className="cab-icon-button" aria-pressed={view === 'grid'} aria-label={labels.grid} onClick={() => onView('grid')}>
+            <Icon name="grid" />
           </button>
-          <button type="button" className="cab-icon-button" aria-pressed={view === 'list'} aria-label="List" onClick={() => onView('list')}>
-            <ListIcon />
+          <button type="button" className="cab-icon-button" aria-pressed={view === 'list'} aria-label={labels.list} onClick={() => onView('list')}>
+            <Icon name="list" />
           </button>
         </div>
       </div>
-      {linking && <LinkField onAdd={onAddLink} onClose={() => setLinking(false)} />}
+      {linking && !readOnly && <LinkField onAdd={onAddLink} onClose={() => setLinking(false)} />}
     </div>
   );
 }
 
 function LinkField({ onAdd, onClose }: { onAdd: (url: string) => Promise<boolean>; onClose: () => void }) {
+  const labels = useLabels();
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -88,8 +99,8 @@ function LinkField({ onAdd, onClose }: { onAdd: (url: string) => Promise<boolean
       <input
         type="text"
         inputMode="url"
-        placeholder="Paste a URL or a URI"
-        aria-label="Link to add"
+        placeholder={labels.linkPlaceholder}
+        aria-label={labels.linkLabel}
         value={url}
         autoFocus
         onChange={(event) => setUrl(event.currentTarget.value)}
@@ -100,10 +111,10 @@ function LinkField({ onAdd, onClose }: { onAdd: (url: string) => Promise<boolean
         }}
       />
       <button type="submit" className="cab-button cab-button-primary" disabled={busy || !url.trim()}>
-        Add
+        {labels.add}
       </button>
       <button type="button" className="cab-button" onClick={onClose}>
-        Cancel
+        {labels.cancel}
       </button>
     </form>
   );

@@ -1,7 +1,8 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useOptionalCabinet } from './context';
-import { CloseIcon } from './icons';
+import { useLabels } from './customize';
+import { Icon } from './icons';
 
 export interface ModalProps {
   open: boolean;
@@ -17,6 +18,7 @@ const focusable = 'a[href], button:not([disabled]), input:not([disabled]), selec
 /** A modal dialog. Escape closes it, Tab stays inside it, and focus returns where it was. */
 export function Modal({ open, onClose, title, children, footer, className }: ModalProps) {
   const theme = useOptionalCabinet()?.theme ?? 'light';
+  const labels = useLabels();
   const titleId = useId();
   const dialog = useRef<HTMLDivElement>(null);
 
@@ -55,8 +57,8 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
           <h2 id={titleId} className="cab-modal-title">
             {title}
           </h2>
-          <button type="button" className="cab-icon-button" onClick={onClose} aria-label="Close">
-            <CloseIcon />
+          <button type="button" className="cab-icon-button" onClick={onClose} aria-label={labels.close}>
+            <Icon name="close" />
           </button>
         </header>
         <div className="cab-modal-body">{children}</div>

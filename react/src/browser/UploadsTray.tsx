@@ -1,16 +1,19 @@
+import { useLabels } from '../customize';
 import type { UploadItem } from '../hooks';
-import { CloseIcon } from '../icons';
+import { Icon } from '../icons';
+import type { Labels } from '../labels';
 
 export function UploadsTray({ uploads, onClear }: { uploads: UploadItem[]; onClear: () => void }) {
+  const labels = useLabels();
   if (uploads.length === 0) return null;
   const finished = uploads.some((item) => item.status !== 'uploading');
   return (
-    <section className="cab-uploads" aria-label="Uploads">
+    <section className="cab-uploads" aria-label={labels.uploads}>
       <header>
-        <span>Uploads</span>
+        <span>{labels.uploads}</span>
         {finished && (
           <button type="button" className="cab-link-button" onClick={onClear}>
-            Clear
+            {labels.clear}
           </button>
         )}
       </header>
@@ -20,13 +23,13 @@ export function UploadsTray({ uploads, onClear }: { uploads: UploadItem[]; onCle
             <span className="cab-upload-name">{item.name}</span>
             {item.status === 'uploading' ? (
               <>
-                <progress max={1} value={item.progress} aria-label={`Uploading ${item.name}`} />
-                <button type="button" className="cab-icon-button" onClick={item.cancel} aria-label={`Cancel ${item.name}`}>
-                  <CloseIcon />
+                <progress max={1} value={item.progress} aria-label={labels.uploading(item.name)} />
+                <button type="button" className="cab-icon-button" onClick={item.cancel} aria-label={labels.cancelUpload(item.name)}>
+                  <Icon name="close" />
                 </button>
               </>
             ) : (
-              <span className="cab-upload-status">{statusText(item)}</span>
+              <span className="cab-upload-status">{statusText(item, labels)}</span>
             )}
           </li>
         ))}
@@ -35,13 +38,13 @@ export function UploadsTray({ uploads, onClear }: { uploads: UploadItem[]; onCle
   );
 }
 
-function statusText(item: UploadItem): string {
+function statusText(item: UploadItem, labels: Labels): string {
   switch (item.status) {
     case 'done':
-      return 'Done';
+      return labels.done;
     case 'canceled':
-      return 'Canceled';
+      return labels.canceled;
     default:
-      return item.error ?? 'Failed';
+      return item.error ?? labels.failed;
   }
 }

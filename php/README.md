@@ -30,6 +30,7 @@ Requirements: PHP 8.3 or later, Laravel 12 or 13, and the GD or Imagick extensio
 - [Events](#events)
 - [Escape hatches](#escape-hatches)
 - [Commands](#commands)
+- [Upgrade from cabinet 1](#upgrade-from-cabinet-1)
 - [Configuration](#configuration)
 - [The database](#the-database)
 - [What changed from version 1](#what-changed-from-version-1)
@@ -499,6 +500,40 @@ A folder rule gets a `Cabinet\Candidate` with the folder, the name, the kind, th
 | `php artisan cabinet:variants` | Makes the variants of the native transformer before the first request. `--variant=thumb` makes one variant. `--fresh` makes them again. |
 | `php artisan cabinet:refresh` | Asks the sources again about their items, and updates the titles and the URLs of records. |
 | `php artisan cabinet:clean` | Removes the references of models that no longer exist. `--dry-run` only lists them. |
+| `php artisan cabinet:upgrade` | Moves the data of cabinet 1 into the tables of cabinet 2. `--dry-run` writes nothing. `--move` moves the files and makes the variants. `--drop-old` drops the old tables. |
+
+## Upgrade from cabinet 1
+
+Four steps move an app from `capevace/cabinet` 1 to this package. The contract is [section 18 of the specification](../spec/SPEC.md#18-upgrading-from-php-cabinet-1).
+
+1. **Change the package.**
+
+   ```bash
+   composer remove capevace/cabinet
+   composer require mateffy/laravel-cabinet:^2.0
+   php artisan migrate
+   ```
+
+2. **Run Rector.** It changes the interfaces, the traits, the exceptions, and the facade calls into calls on the model:
+
+   ```bash
+   vendor/bin/rector process --config vendor/mateffy/laravel-cabinet/php/rector.php
+   ```
+
+   The set is `Cabinet\Rector\CabinetSetList::UPGRADE_2_0`. Review the diff. A string role is allowed, so code that cabinet 1 wrote keeps working until the app declares its role enums.
+
+3. **Do the parts that need judgment.** The agent skill `php/skills/cabinet-upgrade/SKILL.md` declares the role enums, maps the directories to fixed or user folders, sets the morph aliases, replaces the Filament finder with the React components, and writes the authorizer.
+
+4. **Move the data.**
+
+   ```bash
+   php artisan cabinet:upgrade --dry-run
+   php artisan cabinet:upgrade
+   ```
+
+   The old tables stay until `php artisan cabinet:upgrade --drop-old`. The command can run again: it skips the entries and references that it made before. Add `--move` to move the files into the layout of the package and make the variants. Take a backup of the disk before `--move`.
+
+A protected directory with a translation key is a candidate for a fixed folder. The command lists it and skips it and everything inside it. Declare the fixed folder, then run the command again.
 
 ## Configuration
 
@@ -545,7 +580,7 @@ Version 2 replaces these parts of `capevace/cabinet` 1.0:
 - `HasFiles` and `InteractsWithFiles`. Use `HasReferences` and `InteractsWithReferences`.
 - The Filament form contracts of sources. The Filament UI works only with version 1.
 
-The tools that move the data of version 1 come in a later release.
+[Upgrade from cabinet 1](#upgrade-from-cabinet-1) has the four steps that move an app to version 2.
 
 ## License
 

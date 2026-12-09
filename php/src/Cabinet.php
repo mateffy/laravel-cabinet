@@ -6,6 +6,8 @@ use BackedEnum;
 use Cabinet\Actions\BuiltIn;
 use Cabinet\Actions\ServerAction;
 use Cabinet\Attributes\Variant as VariantAttribute;
+use Cabinet\Connectors\Connector;
+use Cabinet\Exceptions\UnknownConnector;
 use Cabinet\Exceptions\UnknownSource;
 use Cabinet\Exceptions\UnknownUrl;
 use Cabinet\Exceptions\UnknownVariant;
@@ -42,6 +44,9 @@ final class Cabinet
 
     /** @var array<string, Source> */
     private array $sources = [];
+
+    /** @var array<string, Connector> */
+    private array $connectors = [];
 
     private ?Transformer $transformer = null;
 
@@ -141,6 +146,14 @@ final class Cabinet
     public function source(Source $source): self
     {
         $this->sources[$source->name()] = $source;
+
+        return $this;
+    }
+
+    /** A connector of external systems. A connector with the same name replaces the earlier one. */
+    public function connector(Connector $connector): self
+    {
+        $this->connectors[$connector->name()] = $connector;
 
         return $this;
     }
@@ -245,6 +258,17 @@ final class Cabinet
     public function sourceNamed(string $name): Source
     {
         return $this->sources[$name] ?? throw new UnknownSource($name);
+    }
+
+    public function connectorNamed(string $name): Connector
+    {
+        return $this->connectors[$name] ?? throw new UnknownConnector($name);
+    }
+
+    /** @return array<string, Connector> */
+    public function connectors(): array
+    {
+        return $this->connectors;
     }
 
     /** @return array<string, Source> */
@@ -352,6 +376,11 @@ final class Cabinet
     public function problems(): array
     {
         $problems = $this->invalidBases;
+        foreach ($this->connectors as $name => $connector) {
+            if ($name === '' || strlen($name) > 32) {
+                $problems[] = 'the connector `'.$connector::class."` has the name `{$name}`; a connector name is 1 to 32 characters";
+            }
+        }
         foreach ($this->mounts as $mount) {
             $seen = [];
             foreach ($mount->folders as $folder) {

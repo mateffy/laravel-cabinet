@@ -121,7 +121,9 @@ return new class extends Migration
         }
         $schema->create($name, function (Blueprint $table) use ($columns) {
             $table->charset = 'utf8mb4';
-            $table->collation = 'utf8mb4_unicode_ci';
+            // Binary: paths and external IDs are case-sensitive, so `Images` and `images` must be two
+            // folders on MySQL and MariaDB too (specification section 4.1).
+            $table->collation = 'utf8mb4_bin';
             $columns($table);
         });
     }

@@ -1,5 +1,6 @@
 <?php
 
+use Cabinet\Connectors;
 use Cabinet\Sources;
 
 return [
@@ -51,6 +52,20 @@ return [
     'models' => [],
 
     'fixed' => [],
+
+    /*
+    | The connectors of external systems: the seven built-in ones, unless the app replaces them.
+    | Register your own with `Cabinet::connector(new MyConnector)`.
+    */
+    'connectors' => [
+        Connectors\Graph::class,
+        Connectors\Google::class,
+        Connectors\Dropbox::class,
+        Connectors\Files\Sftp::class,
+        Connectors\Files\Ftp::class,
+        Connectors\Files\Webdav::class,
+        Connectors\Files\S3::class,
+    ],
 
     'sources' => [
         Sources\Link::class,

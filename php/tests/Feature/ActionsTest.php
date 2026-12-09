@@ -28,14 +28,14 @@ final class ActionsTest extends TestCase
         $this->acme();
 
         $names = fn (string $path) => array_column($this->getJson("/cabinet/folders?path={$path}")->json('actions'), 'name');
-        $this->assertSame(['download', 'rename', 'move', 'duplicate', 'delete', 'refresh'], $names(''));
+        $this->assertSame(['download', 'rename', 'move', 'duplicate', 'delete', 'refresh', 'copy-to-cabinet', 'detach'], $names(''));
         $this->assertContains('send-to-client', $names('crm/contacts/1'));
-        $this->getJson('/cabinet/folders?path=crm')->assertJsonPath('actions.6', [
+        $this->getJson('/cabinet/folders?path=crm')->assertJsonPath('actions.8', [
             'name' => 'send-to-client', 'label' => 'Send to client', 'icon' => 'send', 'kinds' => ['pdf'], 'sources' => [],
             'many' => true, 'confirm' => null, 'danger' => false,
             'input' => [['name' => 'note', 'label' => 'Note', 'type' => 'text'], ['name' => 'tone', 'label' => 'Tone', 'type' => 'select', 'options' => [['value' => 'warm', 'label' => 'Warm']]]],
         ]);
-        $this->getJson('/cabinet/folders?path=crm')->assertJsonPath('actions.5.sources', ['record', 'link', 'youtube', 'vimeo']);
+        $this->getJson('/cabinet/folders?path=crm')->assertJsonPath('actions.5.sources', ['record', 'link', 'youtube', 'vimeo', 'graph', 'google', 'dropbox', 'sftp', 'ftp', 'webdav', 's3']);
     }
 
     #[Test]

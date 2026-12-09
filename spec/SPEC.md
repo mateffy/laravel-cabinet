@@ -456,8 +456,8 @@ sync. The user chooses the folder. This is for files that must stay when the rem
 | `on_delete` | `keep`: keep the copy, set `missing`. `detach`: make it a local entry. `delete`: delete the entry. | `keep` |
 
 An entry's own `policy` overrides the connection's `policy`. When `on_delete` is `delete` and a
-reference role of the entry is `restrict`, cabinet sets `missing` instead, and sends
-`RemoteMissing`.
+reference role of the entry is `restrict`, cabinet sets `missing` instead, and sends `RemoteSynced`
+with the change `missing`.
 
 ### 9.7 Sync
 
@@ -649,7 +649,7 @@ with 422. Not allowed: 403 `this action is not allowed`. Unknown entry: 404 `no 
   has credentials.
 - `ConnectorInfo`:
   `{ name, label, oauth: boolean, capabilities: string[], config: ConnectorField[], credentials: ConnectorField[] }`.
-  `ConnectorField`: `{ name, label, type: text | password | number | textarea, required: boolean }`.
+  `ConnectorField`: `{ name, label, type: text | password | number | url | textarea, required: boolean }`.
   Fields of the file-system connectors:
   - `sftp`, `ftp`: config `host`, `port`, `username`, `root`. Credentials `password`, and `private_key` for `sftp`.
   - `webdav`: config `url`, `username`. Credentials `password`.
@@ -722,6 +722,8 @@ can change it.
   - After-events are Laravel events in `Cabinet\Events`.
   - Before-events are Laravel events with `reject(string $message)` and setters. Listeners run in
     the request.
+- The fields of an event are the fields of the Rust crate (`rust/src/events.rs`). The PHP classes
+  have the same fields: `Updated { entry }`, `VariantMade { entry_id, variant, path }`.
 
 ### 14.3 Escape hatches
 

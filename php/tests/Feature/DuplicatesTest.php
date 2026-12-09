@@ -70,7 +70,7 @@ final class DuplicatesTest extends TestCase
     {
         $entry = Folder::at('inbox')->addBytes('front.jpg', self::png(4, 4));
         $entry->forceFill(['source' => 'graph', 'connection_id' => '01jf8q0000000000000000000a', 'external_id' => '01ABC', 'sync_state' => 'ready', 'version' => 'c1'])->save();
-        $this->assertSame(['state' => 'ready', 'connection' => '01jf8q0000000000000000000a', 'synced_at' => null, 'version' => 'c1'], $entry->data()['sync']);
+        $this->assertSame(['state' => 'ready', 'connection' => '01jf8q0000000000000000000a', 'synced_at' => null, 'version' => 'c1', 'error' => null], $entry->data()['sync']);
         $copy = $entry->duplicateTo('archive');
         $this->assertSame(['disk', null, null, null], [$copy->source, $copy->connection_id, $copy->external_id, $copy->sync_state]);
         $this->assertNull($copy->data()['sync']);

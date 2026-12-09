@@ -23,7 +23,7 @@ final class FolderController
         $path = FolderPath::parse((string) $request->query('path', ''));
         Access::check($request->user(), Action::View, $path);
 
-        return Respond::json(Listing::of($path, $request->query('search')));
+        return Respond::json(Listing::of($path, $request->query('search'), $request->query('cursor')));
     }
 
     /** `POST /folders`: creates the user folder `{ parent, name }`. */

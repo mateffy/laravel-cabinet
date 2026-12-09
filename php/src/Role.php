@@ -198,7 +198,9 @@ final class Role
     {
         $limit = $this->definition->one ? 1 : $this->definition->max;
         if ($limit !== null && count($ids) > $limit) {
-            throw new Rejected("the role {$this->name} holds at most {$limit} entries");
+            throw new Rejected($this->definition->one
+                ? "the role {$this->name} holds one entry"
+                : "the role {$this->name} holds at most {$limit} entries");
         }
         $existing = $current->keyBy('entry_id');
         $added = array_values(array_filter($entries, fn (Entry $entry) => ! isset($existing[$entry->id])));

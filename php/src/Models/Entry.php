@@ -145,6 +145,30 @@ class Entry extends Model
         return $this->connection_id !== null;
     }
 
+    /** The message of the last failed copy of a remote entry, or `null`. */
+    public function syncError(): ?string
+    {
+        $message = $this->metadata['error']['message'] ?? null;
+
+        return is_string($message) ? $message : null;
+    }
+
+    /** Records a remote file that the remote system no longer has. The copy stays. */
+    public function markMissing(): void
+    {
+        $this->sync_state = 'missing';
+        $this->save();
+    }
+
+    /** Records a failed copy of a remote file, and counts the attempt. */
+    public function markFailed(string $message): void
+    {
+        $attempts = (int) ($this->metadata['error']['attempts'] ?? 0) + 1;
+        $this->metadata = [...$this->metadata ?? [], 'error' => ['message' => $message, 'attempts' => $attempts]];
+        $this->sync_state = 'failed';
+        $this->save();
+    }
+
     /** What the source found, such as the title and the thumbnail of a video. */
     public function info(): ExternalInfo
     {
@@ -240,8 +264,13 @@ class Entry extends Model
         }
         $sources = app(Cabinet::class)->sources();
         $source = $sources[$this->source] ?? null;
+        if ($source !== null) {
+            return $source->preview((string) $this->external_id, $this->info());
+        }
+        // A remote entry without its copy yet: the connector thumbnail is the preview.
+        $thumbnail = $this->info()->thumbnail;
 
-        return $source === null ? Preview::none() : $source->preview((string) $this->external_id, $this->info());
+        return $thumbnail === null ? Preview::none() : Preview::image($thumbnail);
     }
 
     /** The URL of a file of the API when it is on, else a temporary URL on the disk. */
@@ -317,6 +346,7 @@ class Entry extends Model
                 'connection' => $this->connection_id,
                 'synced_at' => self::iso($this->synced_at),
                 'version' => $this->version,
+                'error' => $this->syncError(),
             ],
             'extra' => JsonEncoder::map($cabinet->extraOf($this)),
         ];
@@ -355,31 +385,27 @@ class Entry extends Model
     public function change(?string $name = null, ?FolderPath $folder = null, ?int $position = null): static
     {
         $updating = BeforeEvent::ask(new Updating($this, $name ?? $this->name, $folder ?? $this->folderPath(), $position));
-        $changes = [];
+        $changed = false;
         if (! $updating->folder->equals($this->folder)) {
             $target = Folder::at($updating->folder->writable());
             $target->check(new Candidate($target->path(), $this->name, $this->kind, $this->source, $this->bytesSize(), $this->mime, $this));
             $this->position = Folder::nextPosition($target->path());
             Folder::index($target->path());
             $this->folder = $target->path()->value();
-            $changes[] = 'folder';
-            $changes[] = 'position';
+            $changed = true;
         }
         $newName = FolderPath::checkName($updating->name);
         if ($newName !== $this->name) {
             $this->name = $newName;
-            $changes[] = 'name';
+            $changed = true;
         }
-        if ($changes !== []) {
+        if ($changed) {
             $this->save();
         }
         if ($position !== null) {
             $this->moveInFolder($position);
-            $changes[] = 'position';
         }
-        if ($changes !== []) {
-            event(new Updated($this, array_values(array_unique($changes))));
-        }
+        event(new Updated($this));
 
         return $this;
     }
@@ -599,7 +625,7 @@ class Entry extends Model
         ksort($variants, SORT_STRING);
         $this->variants = $variants;
         $this->save();
-        event(new VariantMade($this, $name, $path));
+        event(new VariantMade($this->id, $name, $path));
 
         return $made;
     }

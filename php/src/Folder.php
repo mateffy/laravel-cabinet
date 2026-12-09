@@ -3,6 +3,8 @@
 namespace Cabinet;
 
 use BackedEnum;
+use Cabinet\Connectors\Remote;
+use Cabinet\Connectors\RemoteItem;
 use Cabinet\Events\Added as AddedEvent;
 use Cabinet\Events\Adding;
 use Cabinet\Events\BeforeEvent;
@@ -10,11 +12,13 @@ use Cabinet\Events\FolderCreated;
 use Cabinet\Events\FolderDeleted;
 use Cabinet\Events\FolderUpdated;
 use Cabinet\Exceptions\Conflict;
+use Cabinet\Exceptions\ConnectionNotFound;
 use Cabinet\Exceptions\FixedFolder;
 use Cabinet\Exceptions\FolderNotFound;
 use Cabinet\Exceptions\Rejected;
 use Cabinet\Models\Entry;
 use Cabinet\Models\Folder as FolderRow;
+use Cabinet\Models\Connection;
 use Cabinet\Sources\Source;
 use Cabinet\Support\Files;
 use Cabinet\Support\Storage;
@@ -84,18 +88,35 @@ final class Folder implements JsonSerializable, Stringable
     }
 
     /**
-     * The rules of this folder: those of the nearest fixed folder at or above it, narrowed by
-     * the rules of the user folders below that fixed folder, in path order.
+     * The rules of this folder: those of the nearest fixed folder at or above it, or of the
+     * connection of a mount, narrowed by the rules of the user folders below it, in path order.
      */
     public function rules(): Rules
     {
+        $connection = Connection::forPath($this->path);
+        if ($connection !== null) {
+            $mount = $connection->mountPath();
+            $below = array_filter($this->path->ancestors(), fn (FolderPath $path) => $path->isWithin($mount));
+
+            return $this->narrow($connection->rules(), $below);
+        }
         $structure = app(Cabinet::class)->structure();
         $fixed = $structure->fixedFolderOf($this->path);
-        $rules = $fixed[1]->rules ?? new Rules;
         $below = array_filter(
             $this->path->ancestors(),
             fn (FolderPath $path) => $fixed === null || strlen($path->value()) > strlen($fixed[0]->value()),
         );
+
+        return $this->narrow($fixed[1]->rules ?? new Rules, $below);
+    }
+
+    /**
+     * `$rules`, narrowed by the stored rules of `$below`, in path order.
+     *
+     * @param  array<FolderPath>  $below
+     */
+    private function narrow(Rules $rules, array $below): Rules
+    {
         if ($below === []) {
             return $rules;
         }
@@ -148,6 +169,7 @@ final class Folder implements JsonSerializable, Stringable
     {
         $name = FolderPath::checkFolderName($name);
         $path = $this->path->writable()->join($name);
+        self::assertNotMount($path);
         if (app(Cabinet::class)->structure()->fixed($path) !== null || self::at($path)->exists()) {
             throw new Conflict("a folder `{$path}` already exists");
         }
@@ -193,6 +215,7 @@ final class Folder implements JsonSerializable, Stringable
         if ($target->isWithin($this->path)) {
             throw new Conflict("a folder can't move into itself");
         }
+        self::assertNotMount($target);
         if ($structure->fixed($target) !== null || self::at($target)->exists()) {
             throw new Conflict("a folder `{$target}` already exists");
         }
@@ -250,6 +273,7 @@ final class Folder implements JsonSerializable, Stringable
         if ($this->isFixed()) {
             throw new FixedFolder($this->path->value());
         }
+        self::assertNotMount($this->path);
         $this->clearRecursive();
         FolderRow::query()->where(fn ($query) => self::within($query, 'path', $this->path))->delete();
         event(new FolderDeleted($this->path));
@@ -281,6 +305,7 @@ final class Folder implements JsonSerializable, Stringable
     /** Adds `contents` at the end of the folder, when its rules accept it. */
     public function add(Contents $contents): Added
     {
+        self::assertNotMount($this->path);
         $cabinet = app(Cabinet::class);
 
         return match ($contents->type) {
@@ -329,6 +354,43 @@ final class Folder implements JsonSerializable, Stringable
     public function addExternal(Source|string $source, string $id, ?string $name = null): Entry
     {
         return $this->add(Contents::external($source instanceof Source ? $source->name() : $source, $id, $name))->entry;
+    }
+
+    /**
+     * Adds a remote file as an entry with `sync_state` `pending`. The copy job, or `cabinet:sync`,
+     * copies the bytes later. A remote file is the only thing that a mount accepts.
+     */
+    public function addRemote(Connection $connection, RemoteItem $item, ExternalInfo $info): Added
+    {
+        $this->path->writable();
+
+        return $this->insert(
+            Files::cleanName($item->name === '' ? $item->id : $item->name),
+            $item->kind,
+            $connection->connector,
+            $item->size,
+            $item->mime,
+            ['info' => $info->toArray()],
+            function (Entry $entry) use ($connection, $item) {
+                $entry->external_id = $item->id;
+                $entry->connection_id = $connection->id;
+                $entry->version = $item->version;
+                $entry->sync_state = 'pending';
+            },
+        );
+    }
+
+    /**
+     * Uses a remote file: gives the entry of the item, or makes one in this folder and queues the
+     * copy of its bytes. As specification section 9.4.
+     */
+    public function useRemote(Connection|string $connection, string $itemId): Entry
+    {
+        if (is_string($connection)) {
+            $connection = Connection::query()->find($connection) ?? throw new ConnectionNotFound($connection);
+        }
+
+        return app(Remote::class)->use($connection, $itemId, $this->path)->entry;
     }
 
     /** Places a model of the app in this folder. */
@@ -457,6 +519,14 @@ final class Folder implements JsonSerializable, Stringable
             return FolderPath::checkName($name);
         } catch (Exceptions\InvalidPath) {
             return Files::cleanName($name);
+        }
+    }
+
+    /** Refuses a path inside a mount: mounts are read-only in this version. */
+    private static function assertNotMount(FolderPath $path): void
+    {
+        if (Connection::forPath($path) !== null) {
+            throw new Rejected('mounts are read-only');
         }
     }
 

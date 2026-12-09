@@ -42,6 +42,7 @@ abstract class TestCase extends Testbench
     protected function defineEnvironment($app): void
     {
         $app['config']->set('database.default', 'testing');
+        $app['config']->set('cache.default', 'array');
         $app['config']->set('filesystems.disks.private', ['driver' => 'local', 'root' => storage_path('app/private-test')]);
         $app['config']->set('cabinet.variants', Variant::class);
         $app['config']->set('cabinet.models', [Contact::class, Contract::class, Listing::class]);

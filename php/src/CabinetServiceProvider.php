@@ -7,6 +7,7 @@ use Cabinet\Transformers\Cloudflare;
 use Cabinet\Transformers\Imgproxy;
 use Cabinet\Transformers\Native;
 use Cabinet\Transformers\Transformer;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -31,7 +32,8 @@ final class CabinetServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->publishes([__DIR__.'/../config/cabinet.php' => config_path('cabinet.php')], 'cabinet-config');
             $this->publishes([__DIR__.'/../database/migrations' => database_path('migrations')], 'cabinet-migrations');
-            $this->commands([Console\MakeVariants::class, Console\Refresh::class, Console\Clean::class]);
+            $this->commands([Console\MakeVariants::class, Console\Refresh::class, Console\Clean::class, Console\Sync::class, Console\Upgrade::class]);
+            $this->app->booted(fn () => $this->schedule());
         }
 
         $this->declare($this->app->make(Cabinet::class));
@@ -49,11 +51,25 @@ final class CabinetServiceProvider extends ServiceProvider
         });
     }
 
+    /** Registers the sync schedule: `CABINET_SYNC_MINUTES`, default 15. `0` turns it off. */
+    private function schedule(): void
+    {
+        $minutes = (int) config('cabinet.sync_minutes', 15);
+        if ($minutes <= 0) {
+            return;
+        }
+        $expression = $minutes <= 59 ? "*/{$minutes} * * * *" : '0 * * * *';
+        $this->app->make(Schedule::class)->command('cabinet:sync')->cron($expression);
+    }
+
     /** Registers what `config/cabinet.php` declares. */
     private function declare(Cabinet $cabinet): void
     {
         foreach ((array) config('cabinet.sources', []) as $source) {
             $cabinet->source(is_string($source) ? $this->app->make($source) : $source);
+        }
+        foreach ((array) config('cabinet.connectors', []) as $connector) {
+            $cabinet->connector(is_string($connector) ? $this->app->make($connector) : $connector);
         }
         $variants = config('cabinet.variants');
         if (is_string($variants)) {

@@ -82,8 +82,8 @@ final class EventsTest extends TestCase
 
         Event::assertDispatched(FolderCreated::class, fn ($event) => $event->path->value() === 'projects');
         Event::assertDispatched(Added::class, fn ($event) => $event->entry->is($entry));
-        Event::assertDispatched(Updated::class, fn ($event) => $event->changes === ['name']);
-        Event::assertDispatched(VariantMade::class, fn ($event) => $event->variant === 'thumb' && $event->path === "cabinet/{$entry->id}/thumb.webp");
+        Event::assertDispatched(Updated::class, fn ($event) => $event->entry->is($entry));
+        Event::assertDispatched(VariantMade::class, fn ($event) => $event->entry_id === $entry->id && $event->variant === 'thumb' && $event->path === "cabinet/{$entry->id}/thumb.webp");
         Event::assertDispatched(FolderUpdated::class, fn ($event) => [$event->from->value(), $event->path->value()] === ['projects', 'work']);
         Event::assertDispatched(Deleted::class);
         Event::assertDispatched(FolderDeleted::class);

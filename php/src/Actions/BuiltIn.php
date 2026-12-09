@@ -4,6 +4,8 @@ namespace Cabinet\Actions;
 
 use Cabinet\Action;
 use Cabinet\Cabinet;
+use Cabinet\Connectors\Remote;
+use Cabinet\Connectors\SyncPolicy;
 use Cabinet\Exceptions\Rejected;
 use Cabinet\FolderPath;
 use Cabinet\Http\Access;
@@ -40,8 +42,19 @@ final class BuiltIn
                 ->confirm('Delete the selected entries?')->danger()
                 ->handle(self::delete(...)),
             ServerAction::make('refresh', 'Refresh')->icon('refresh')->many()
-                ->sources(fn () => array_values(array_diff(array_keys(app(Cabinet::class)->sources()), [Disk::NAME])))
+                ->sources(fn () => array_values(array_unique([
+                    ...array_diff(array_keys(app(Cabinet::class)->sources()), [Disk::NAME]),
+                    ...array_keys(app(Cabinet::class)->connectors()),
+                ])))
                 ->handle(self::refresh(...)),
+            ServerAction::make('copy-to-cabinet', 'Copy to cabinet')->icon('copy')->many()
+                ->sources(fn () => array_keys(app(Cabinet::class)->connectors()))
+                ->input([ActionInput::folder('folder', 'Folder')])
+                ->handle(self::copyToCabinet(...)),
+            ServerAction::make('detach', 'Detach')->icon('detach')->many()
+                ->sources(fn () => array_keys(app(Cabinet::class)->connectors()))
+                ->confirm('Turn these remote files into local files?')
+                ->handle(self::detach(...)),
         ];
     }
 
@@ -113,8 +126,54 @@ final class BuiltIn
         foreach ($entries as $entry) {
             Access::check($user, Action::Update, $entry->folderPath(), $entry);
         }
+        $remote = app(Remote::class);
+        $changed = [];
         foreach ($entries as $entry) {
-            $entry->refreshInfo();
+            if (! $entry->isRemote()) {
+                $entry->refreshInfo();
+                $changed[] = $entry;
+                continue;
+            }
+            $connection = $entry->connection;
+            $item = $connection === null || $entry->external_id === null ? null : $remote->stat($connection, $entry->external_id);
+            if ($item === null) {
+                $remote->applyChange($entry, 'deleted');
+                continue;
+            }
+            if ($item->version !== null && $item->version === $entry->version) {
+                continue;
+            }
+            if (SyncPolicy::of($entry)->onChange === SyncPolicy::KEEP) {
+                continue;
+            }
+            $remote->applyChange($entry, 'updated', $item);
+            $changed[] = $entry;
+        }
+
+        return ActionResult::make()->refresh()->entries($changed);
+    }
+
+    /** @param  Collection<int, Entry>  $entries */
+    private static function copyToCabinet(Collection $entries, array $input, ?Authenticatable $user): ActionResult
+    {
+        $folder = FolderPath::parse(self::text($input, 'folder') ?? '');
+        $made = [];
+        foreach ($entries as $entry) {
+            Access::check($user, Action::View, $entry->folderPath(), $entry);
+            Access::check($user, Action::Create, $folder, $entry);
+            $made[] = app(Remote::class)->copyToCabinet($entry, $folder);
+        }
+
+        return ActionResult::make()->refresh()->entries($made);
+    }
+
+    /** @param  Collection<int, Entry>  $entries */
+    private static function detach(Collection $entries, array $input, ?Authenticatable $user): ActionResult
+    {
+        $remote = app(Remote::class);
+        foreach ($entries as $entry) {
+            Access::check($user, Action::Update, $entry->folderPath(), $entry);
+            $remote->detach($entry);
         }
 
         return ActionResult::make()->refresh()->entries($entries);

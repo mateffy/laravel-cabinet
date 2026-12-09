@@ -71,7 +71,7 @@ final class ReferencesTest extends TestCase
         $this->assertThrows(fn () => $listing->references(ListingRef::Cover)->attach($pdf), Rejected::class, 'this folder accepts image, not pdf');
         $photos = [$this->photo('a.png'), $this->photo('b.png'), $this->photo('c.png'), $this->photo('d.png')];
         $this->assertThrows(fn () => $listing->references(ListingRef::Gallery)->sync($photos), Rejected::class, 'the role gallery holds at most 3 entries');
-        $this->assertThrows(fn () => $listing->references(ListingRef::Cover)->sync([$photos[0], $photos[1]]), Rejected::class, 'the role cover holds at most 1 entries');
+        $this->assertThrows(fn () => $listing->references(ListingRef::Cover)->sync([$photos[0], $photos[1]]), Rejected::class, 'the role cover holds one entry');
         $this->assertThrows(fn () => $listing->references(ListingRef::Gallery)->sync(['01nonexistent0000000000000']), EntryNotFound::class);
         $this->assertSame(0, Reference::query()->count());
     }

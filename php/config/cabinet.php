@@ -1,42 +1,95 @@
 <?php
 
+use Cabinet\Sources;
+
 return [
-    'directory_model' => \Cabinet\Models\Directory::class,
-    'file_ref_model' => \Cabinet\Models\FileRef::class,
-    'basic_file_model' => \Cabinet\Models\BasicFile::class,
 
-    'auto_delete_references' => true,
+    /*
+    | The disk for new files, and the directory on it. Files go to
+    | `{directory}/{entry id}/original.{ext}`, after the tenant prefix when there is one.
+    */
+    'disk' => env('CABINET_DISK', 'local'),
 
-    'max_file_size_kb' => 1024 * 10, // 10MB
+    'directory' => env('CABINET_DIRECTORY', 'cabinet'),
 
-    'file' => [
-        'enabled' => true,
-        'expires_after_minutes' => 60 * 24 * 2, // 2 days
-        'route_prefix' => '/files',
-        'middleware' => ['web'],
+    /*
+    | The database connection of the cabinet tables. `null` is the default connection. The
+    | connection must not have a table prefix: the table names are fixed.
+    */
+    'connection' => env('CABINET_CONNECTION'),
+
+    /*
+    | The HTTP API that the React components use. With `CABINET_ROUTES=false`, register the
+    | routes yourself with `Cabinet::routes()`. With the routes on, register an authorizer with
+    | `Cabinet::authorize()`, or the app does not start.
+    */
+    'routes' => (bool) env('CABINET_ROUTES', true),
+
+    'prefix' => env('CABINET_PREFIX', '/cabinet'),
+
+    'middleware' => ['web'],
+
+    'max_upload_megabytes' => (int) env('CABINET_MAX_UPLOAD_MEGABYTES', 100),
+
+    /* How long temporary URLs to files work, in minutes. */
+    'url_minutes' => (int) env('CABINET_URL_MINUTES', 60),
+
+    /* Remote files: the largest file to copy, the sync schedule (`0` turns it off), and where OAuth goes back to. */
+    'remote_max_megabytes' => (int) env('CABINET_REMOTE_MAX_MEGABYTES', 100),
+
+    'sync_minutes' => (int) env('CABINET_SYNC_MINUTES', 15),
+
+    'connected_url' => env('CABINET_CONNECTED_URL', '/'),
+
+    /*
+    | What the app declares: the `Variants` enum, the models (with folders, references or
+    | records), fixed folders at a path (`'shared' => SharedFolder::class`), and the sources. You
+    | can also call `Cabinet::model()`, `Cabinet::fixed()` and the others in a service provider.
+    */
+    'variants' => null,
+
+    'models' => [],
+
+    'fixed' => [],
+
+    'sources' => [
+        Sources\Link::class,
+        Sources\YouTube::class,
+        Sources\Vimeo::class,
     ],
 
-    'download' => [
-        'route' => '/cabinet/download',
-        'middleware' => ['web', 'signed'],
-        'expires_after_minutes' => 5,
+    /*
+    | The transformer that makes image variants: `native` (Intervention Image, in the app),
+    | `imgproxy`, `cloudflare`, or `null` for none. By default imgproxy or Cloudflare when their
+    | keys are set, else native.
+    */
+    'transformer' => env('CABINET_IMGPROXY_URL') ? 'imgproxy' : (env('CABINET_CLOUDFLARE_ZONE') ? 'cloudflare' : 'native'),
+
+    'imgproxy' => [
+        'url' => env('CABINET_IMGPROXY_URL'),
+        'key' => env('CABINET_IMGPROXY_KEY'),
+        'salt' => env('CABINET_IMGPROXY_SALT'),
     ],
 
-    // Date format used when displaying file creation dates.
-    // Defaults to European style (day month year).
-    'date_format' => 'd. F Y',
- 
-    // Set the collection files will be uplaoded to when using spatie/medialibrary.
-    // Fallback is default, which is also used by the package internally.
-    'spatie_media_library' => [
-        'collection_name' => 'default',
-        'preserve_original' => true,
-        'disk' => 'public',
-        'conversions_disk' => 'public',
+    'cloudflare' => [
+        'zone' => env('CABINET_CLOUDFLARE_ZONE'),
+    ],
 
-        'default_conversion' => '',
-        'preview_conversion' => 'thumbnail',
-        'tiny_preview_conversion' => 'tiny-thumbnail',
-		'default_expiration_minutes' => 60,
-    ]
+    /* The keys of the connectors. */
+    'graph' => [
+        'client_id' => env('CABINET_GRAPH_CLIENT_ID'),
+        'client_secret' => env('CABINET_GRAPH_CLIENT_SECRET'),
+        'tenant' => env('CABINET_GRAPH_TENANT', 'common'),
+    ],
+
+    'dropbox' => [
+        'key' => env('CABINET_DROPBOX_KEY'),
+        'secret' => env('CABINET_DROPBOX_SECRET'),
+    ],
+
+    'google' => [
+        'client_id' => env('CABINET_GOOGLE_CLIENT_ID'),
+        'client_secret' => env('CABINET_GOOGLE_CLIENT_SECRET'),
+    ],
+
 ];

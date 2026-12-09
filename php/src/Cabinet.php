@@ -2,202 +2,431 @@
 
 namespace Cabinet;
 
-use Cabinet\Models\Directory;
-use Cabinet\Services\Actions;
-use Cabinet\Services\Directories;
-use Cabinet\Services\Files;
-use Cabinet\Services\References;
-use Cabinet\Sources\Contracts\AcceptsUploads;
-use Cabinet\Sources\Contracts\HasFilamentForm;
-use Cabinet\Sources\SpatieMediaSource;
-use Cabinet\Types\Audio;
-use Cabinet\Types\Document;
-use Cabinet\Types\DWG;
-use Cabinet\Types\Image;
-use Cabinet\Types\Other;
-use Cabinet\Types\PDF;
-use Cabinet\Types\Video;
+use BackedEnum;
+use Cabinet\Actions\BuiltIn;
+use Cabinet\Actions\ServerAction;
+use Cabinet\Attributes\Variant as VariantAttribute;
+use Cabinet\Exceptions\UnknownSource;
+use Cabinet\Exceptions\UnknownUrl;
+use Cabinet\Exceptions\UnknownVariant;
+use Cabinet\Models\Entry;
+use Cabinet\Sources\Source;
+use Cabinet\Support\Enums;
+use Cabinet\Support\FixedFolder;
+use Cabinet\Support\Mount;
+use Cabinet\Transformers\Transformer;
 use Closure;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
-use Spatie\MediaLibrary\HasMedia;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Route;
+use InvalidArgumentException;
 
-class Cabinet
+/**
+ * Everything the app registers: variants, models, fixed folders, sources, the transformer, the
+ * authorizer, server actions and escape hatches. A singleton; use it through the facade
+ * `Cabinet\Facades\Cabinet`.
+ */
+final class Cabinet
 {
-    use Actions, Directories, Files, References;
+    /** The schema version of this package (section 4.1 of the specification). */
+    public const SCHEMA_VERSION = 2;
 
-    protected $sources = [
-        SpatieMediaSource::TYPE => SpatieMediaSource::class,
-    ];
+    /** @var array<string, Spec> */
+    private array $variants = [];
 
-    protected $sourceLabels = [];
+    /** @var list<Mount> */
+    private array $mounts = [];
 
-    protected $fileTypes = [
-        Image::class,
-        Video::class,
-        Audio::class,
-        Document::class,
-        PDF::class,
-        DWG::class,
-        Other::class
-    ];
+    /** @var list<class-string> */
+    private array $models = [];
 
-    protected Closure|null $configureMediaConversions = null;
+    /** @var array<string, Source> */
+    private array $sources = [];
+
+    private ?Transformer $transformer = null;
+
+    private Closure|Authorizer|null $authorizer = null;
+
+    /** @var array<string, ServerAction> */
+    private array $actions = [];
+
+    private ?Closure $layout = null;
+
+    private ?Closure $kind = null;
+
+    private ?Closure $extra = null;
+
+    private ?Closure $tenantPrefix = null;
+
+    /** @var list<string> */
+    private array $invalidBases = [];
 
     public function __construct()
     {
-        $this->sourceLabels = [
-            SpatieMediaSource::TYPE => __('cabinet::files.files'),
-        ];
+        $this->source(new Sources\Disk);
+        $this->source(new Sources\Record);
+        foreach (BuiltIn::actions() as $action) {
+            $this->action($action);
+        }
     }
 
-    public function registerSource(string $name, string $className): self
+    // Registration.
+
+    /**
+     * The image variants of the app: one enum of `Variants`, defined once.
+     *
+     * @param  class-string<Variants>  $enum
+     */
+    public function variants(string $enum): self
     {
-        // Check if class implements Source interface
-        if (!in_array(Source::class, class_implements($className))) {
-            throw new \Exception("{$className} must implement " . Source::class);
+        if (! is_subclass_of($enum, BackedEnum::class)) {
+            throw new InvalidArgumentException("`{$enum}` is not a backed enum");
         }
-
-        $this->sources[$name] = $className;
-
-        app()->singleton($className);
+        $this->variants = [];
+        foreach ($enum::cases() as $case) {
+            $attribute = Enums::attribute($case, VariantAttribute::class);
+            $this->variants[(string) $case->value] = $attribute?->spec() ?? Spec::original();
+        }
 
         return $this;
     }
 
-    public function getSource(string $source): Source
+    /** A variant by name, with its spec, for code that does not use an enum. */
+    public function variant(string $name, Spec $spec): self
     {
-        if (!isset($this->sources[$source])) {
-            throw new \Exception("Source {$source} is not registered");
-        }
-
-        return app($this->sources[$source]);
-    }
-
-    public function validSources(): Collection
-    {
-        return collect($this->sources)->keys();
-    }
-
-    protected function mapSources(?array $sourceNames = null): Collection
-    {
-        $sourceNames = $sourceNames ?? array_keys($this->sources);
-
-        return collect($sourceNames)
-            ->map(fn (string $source) => $this->getSource($source));
-    }
-
-    public function getSourceOptions(): array
-    {
-        return $this->mapSources()
-            ->filter(fn (Source $source) => $source instanceof HasFilamentForm || $source instanceof AcceptsUploads)
-            ->mapWithKeys(fn (Source $source) => [$source::type() => $this->sourceLabels[$source::type()] ?? $source->label()])
-            ->toArray();
-    }
-
-
-    public function getSourceForm(string $sourceName, ?Closure $fileUploadComponent = null): array|string|null
-    {
-        $source = $this->getSource($sourceName);
-
-        if ($source instanceof HasFilamentForm) {
-            /**
-             * @var HasFilamentForm $source
-             */
-
-            return $source->getFormSchema($fileUploadComponent);
-        } else if ($source instanceof AcceptsUploads) {
-            return $fileUploadComponent
-				? [$fileUploadComponent()]
-				: null;
-        }
-
-        return null;
-    }
-
-    public function setSourceLabel(string $source, string $label): self
-    {
-        $this->sourceLabels[$source] = $label;
+        $this->variants[$name] = $spec;
 
         return $this;
     }
 
     /**
-     * @return Collection<FileType>
+     * A model of the app: its folders when it implements `HasFolder`, its references when it
+     * implements `HasReferences`, and its records when it implements `Placeable`.
+     *
+     * @param  class-string  $class
      */
-    public function validFileTypes(): Collection
+    public function model(string $class): self
     {
-        return collect($this->fileTypes)
-            ->map(fn (string $classPath) => app($classPath));
-    }
-
-    public function registerFileType(string $classPath): self
-    {
-        if (!in_array(FileType::class, class_implements($classPath))) {
-            throw new \Exception("{$classPath} must implement " . FileType::class);
+        if (! in_array($class, $this->models, true)) {
+            $this->models[] = $class;
         }
+        if (is_subclass_of($class, HasFolder::class)) {
+            $base = defined("{$class}::BASE") ? (string) constant("{$class}::BASE") : null;
+            if ($base === null) {
+                $this->invalidBases[] = "the model `{$class}` has folders, but no constant `BASE`";
 
-        $this->fileTypes[] = $classPath;
+                return $this;
+            }
+            $folders = defined("{$class}::FOLDERS") ? constant("{$class}::FOLDERS") : null;
+            $this->mounts[] = new Mount($this->basePath($base), $folders === null ? [] : self::fixedFolders($folders), $class);
+        }
 
         return $this;
     }
 
-    public function determineFileTypeFromMime(string $mime): FileType
+    /**
+     * Fixed folders at `base`, for a part of the app rather than a model, such as `shared`. `""`
+     * puts them at the root.
+     *
+     * @param  class-string<Folders>  $enum
+     */
+    public function fixed(string $enum, string $base = ''): self
     {
-        return $this->determineFileType($mime, null);
-    }
-
-    public function determineFileType(string $mime, ?string $filename = null): FileType
-    {
-        // First try exact MIME match
-        foreach ($this->fileTypes as $fileType) {
-            if (array_search($mime, $fileType::supportedMimeTypes()) !== false) {
-                return app($fileType, ['mime' => $mime]);
-            }
-        }
-
-        // Fallback to extension mapping for generic or unknown MIME types
-        if ($filename !== null) {
-            $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-
-            $extensionMap = [
-                'dwg' => DWG::class,
-            ];
-
-            if (isset($extensionMap[$extension])) {
-                return app($extensionMap[$extension], ['mime' => $mime]);
-            }
-        }
-
-        return app(Other::class, ['mime' => $mime]);
-    }
-
-    public function makeFileType(string $slug, ?string $mime = null): ?FileType
-    {
-        foreach ($this->fileTypes as $fileTypeClass) {
-            $type = app($fileTypeClass, ['mime' => $mime]);
-
-            if ($type->slug() === $slug) {
-                return $type;
-            }
-        }
-
-        return null;
-    }
-
-
-    public function configureMediaConversionsUsing(Closure $callback): self
-    {
-        $this->configureMediaConversions = $callback;
+        $this->mounts[] = new Mount($this->basePath($base), self::fixedFolders($enum));
 
         return $this;
     }
 
-    public function callConfigureMediaConversions(HasMedia $directory, ?Media $media = null): void
+    /** A source of entries. A source with the same name replaces the earlier one. */
+    public function source(Source $source): self
     {
-        if ($this->configureMediaConversions !== null) {
-            $this->configureMediaConversions->call($directory, $directory, $media);
+        $this->sources[$source->name()] = $source;
+
+        return $this;
+    }
+
+    /** The transformer that makes image variants, or `null` for none: then a variant is the original. */
+    public function transformer(?Transformer $transformer): self
+    {
+        $this->transformer = $transformer;
+
+        return $this;
+    }
+
+    /**
+     * Who may use the HTTP API: `fn (?User $user, Action $action, Target $target): bool`.
+     * Required when the API is on.
+     */
+    public function authorize(Closure|Authorizer $authorizer): self
+    {
+        $this->authorizer = $authorizer;
+
+        return $this;
+    }
+
+    /** A server action for the context menu. An action with the same name replaces the earlier one. */
+    public function action(ServerAction $action): self
+    {
+        $this->actions[$action->name] = $action;
+
+        return $this;
+    }
+
+    /** Removes a server action, such as the built-in `delete`. */
+    public function removeAction(string $name): self
+    {
+        unset($this->actions[$name]);
+
+        return $this;
+    }
+
+    /**
+     * Another storage layout for new files: `fn (Entry $entry, string $file): string` gives the
+     * path on the disk. `$file` is `original.{ext}` or `{variant}.{ext}`.
+     */
+    public function layoutUsing(?Closure $layout): self
+    {
+        $this->layout = $layout;
+
+        return $this;
+    }
+
+    /** Another kind detection for files: `fn (string $mime, string $name): Kind`. */
+    public function kindUsing(?Closure $kind): self
+    {
+        $this->kind = $kind;
+
+        return $this;
+    }
+
+    /** Extra fields in the JSON of entries: `fn (Entry $entry): array`. */
+    public function extraUsing(?Closure $extra): self
+    {
+        $this->extra = $extra;
+
+        return $this;
+    }
+
+    /** The prefix of stored files for the current tenant, such as `tenants/acme`: `fn (): ?string`. */
+    public function tenantPrefixUsing(?Closure $prefix): self
+    {
+        $this->tenantPrefix = $prefix;
+
+        return $this;
+    }
+
+    /**
+     * Registers the HTTP API for apps that set `CABINET_ROUTES=false`, inside a route group of
+     * their own with their own middleware.
+     */
+    public static function routes(?string $prefix = null): void
+    {
+        $prefix ??= (string) config('cabinet.prefix', '/cabinet');
+        Route::prefix($prefix)->group(function () {
+            Http\Routes::register();
+        });
+    }
+
+    // Lookups.
+
+    /** @return array<string, Spec> */
+    public function variantSpecs(): array
+    {
+        return $this->variants;
+    }
+
+    public function spec(BackedEnum|string $variant): Spec
+    {
+        $name = $variant instanceof BackedEnum ? (string) $variant->value : $variant;
+
+        return $this->variants[$name] ?? throw new UnknownVariant($name);
+    }
+
+    public function sourceNamed(string $name): Source
+    {
+        return $this->sources[$name] ?? throw new UnknownSource($name);
+    }
+
+    /** @return array<string, Source> */
+    public function sources(): array
+    {
+        return $this->sources;
+    }
+
+    /**
+     * The first source that recognizes `url`, and the ID it reads. `link` comes last.
+     *
+     * @return array{0: Source, 1: string}
+     */
+    public function sourceForUrl(string $url): array
+    {
+        $ordered = array_merge(
+            array_filter($this->sources, fn (Source $source) => $source->name() !== Sources\Link::NAME),
+            array_filter($this->sources, fn (Source $source) => $source->name() === Sources\Link::NAME),
+        );
+        foreach ($ordered as $source) {
+            $id = $source->parse($url);
+            if ($id !== null) {
+                return [$source, $id];
+            }
         }
+
+        throw new UnknownUrl($url);
+    }
+
+    public function transformerInstance(): ?Transformer
+    {
+        return $this->transformer;
+    }
+
+    public function hasAuthorizer(): bool
+    {
+        return $this->authorizer !== null;
+    }
+
+    public function allows(?Authenticatable $user, Action $action, Target $target): bool
+    {
+        return match (true) {
+            $this->authorizer === null => false,
+            $this->authorizer instanceof Authorizer => $this->authorizer->authorize($user, $action, $target),
+            default => (bool) ($this->authorizer)($user, $action, $target),
+        };
+    }
+
+    /** @return array<string, ServerAction> */
+    public function actions(): array
+    {
+        return $this->actions;
+    }
+
+    public function serverAction(string $name): ?ServerAction
+    {
+        return $this->actions[$name] ?? null;
+    }
+
+    /** @return list<Mount> */
+    public function mounts(): array
+    {
+        return $this->mounts;
+    }
+
+    /** @return list<class-string> */
+    public function models(): array
+    {
+        return $this->models;
+    }
+
+    public function kindOf(string $mime, string $name): Kind
+    {
+        return $this->kind === null ? Kind::ofFile($mime, $name) : ($this->kind)($mime, $name);
+    }
+
+    public function extraOf(Entry $entry): array
+    {
+        return $this->extra === null ? [] : (array) ($this->extra)($entry);
+    }
+
+    public function layout(): ?Closure
+    {
+        return $this->layout;
+    }
+
+    public function tenantPrefix(): ?string
+    {
+        $prefix = $this->tenantPrefix === null ? null : ($this->tenantPrefix)();
+
+        return $prefix === null || trim($prefix, '/') === '' ? null : trim($prefix, '/');
+    }
+
+    public function structure(): Structure
+    {
+        return new Structure($this->mounts);
+    }
+
+    /**
+     * The problems with what was registered, for the boot check. As the Rust reference
+     * `Registry::problems`, with the checks of the PHP package added.
+     *
+     * @return list<string>
+     */
+    public function problems(): array
+    {
+        $problems = $this->invalidBases;
+        foreach ($this->mounts as $mount) {
+            $seen = [];
+            foreach ($mount->folders as $folder) {
+                if (FolderPath::segmentProblem($folder->segment) !== null || str_contains($folder->segment, '/')) {
+                    $problems[] = "the fixed folder `{$folder->segment}` in `{$mount->base}` isn't a valid name";
+                }
+                if (in_array($folder->segment, $seen, true)) {
+                    $problems[] = "`{$mount->base}` has two fixed folders named `{$folder->segment}`";
+                }
+                $seen[] = $folder->segment;
+                foreach ($folder->rules->variants as $variant) {
+                    if (! isset($this->variants[$variant])) {
+                        $problems[] = "the fixed folder `{$mount->base}/{$folder->segment}` uses the variant `{$variant}`, which isn't registered; register your enum with `Cabinet::variants(YourVariants::class)`";
+                    }
+                }
+                foreach ($folder->rules->sources as $source) {
+                    if (! isset($this->sources[$source])) {
+                        $problems[] = "the fixed folder `{$mount->base}/{$folder->segment}` accepts the source `{$source}`, which isn't registered";
+                    }
+                }
+                if ($folder->validate !== null && ! is_subclass_of($folder->validate, FolderRule::class)) {
+                    $problems[] = "the fixed folder `{$mount->base}/{$folder->segment}` validates with `{$folder->validate}`, which does not implement ".FolderRule::class;
+                }
+            }
+        }
+        foreach ($this->mounts as $index => $mount) {
+            foreach (array_slice($this->mounts, $index + 1) as $other) {
+                if ($mount->base->equals($other->base) && $mount->model !== null && $other->model !== null) {
+                    $problems[] = "two model types share the folder `{$mount->base}`";
+                }
+            }
+        }
+        foreach ($this->models as $model) {
+            $identified = is_subclass_of($model, HasReferences::class) || is_subclass_of($model, Placeable::class);
+            if ($identified && is_subclass_of($model, \Illuminate\Database\Eloquent\Model::class) && Relation::getMorphAlias($model) === $model) {
+                $problems[] = "the model `{$model}` has references or records, but no morph alias; add it to `Relation::enforceMorphMap([...])`";
+            }
+        }
+
+        return $problems;
+    }
+
+    private function basePath(string $base): FolderPath
+    {
+        try {
+            return FolderPath::parse($base);
+        } catch (Exceptions\InvalidPath) {
+            $this->invalidBases[] = "`{$base}` isn't a valid folder path";
+
+            return FolderPath::root()->child($base);
+        }
+    }
+
+    /**
+     * The fixed folders that the cases of `enum` declare.
+     *
+     * @return list<FixedFolder>
+     */
+    public static function fixedFolders(string $enum): array
+    {
+        if (! is_subclass_of($enum, BackedEnum::class)) {
+            throw new InvalidArgumentException("`{$enum}` is not a backed enum");
+        }
+
+        return array_map(function (BackedEnum $case) {
+            $segment = (string) $case->value;
+            $attribute = Enums::attribute($case, Attributes\Folder::class);
+
+            return new FixedFolder(
+                segment: $segment,
+                label: $attribute->label ?? Enums::titleCase($segment),
+                rules: $attribute?->rules() ?? new Rules,
+                disk: $attribute?->disk,
+                validate: $attribute?->validate,
+            );
+        }, $enum::cases());
     }
 }

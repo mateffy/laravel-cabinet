@@ -1,16 +1,23 @@
 # `typos`: spelling in code, comments, and docs.
 
 [files]
-# The built browser demo (docs/demo, docs/wasmer-host) is minified JavaScript. The font files
-# and their CSS are copied from @fontsource, with unicode ranges such as `U+02BA`.
+# The built browser demo (website/demo, website/wasmer-host) is minified JavaScript. The font files
+# and their CSS are copied from @fontsource, with unicode ranges such as `U+02BA`. The PHP
+# translations are in languages other than English.
 extend-exclude = [
-    "docs/*.png",
-    "docs/assets/fonts",
-    "docs/assets/fonts.css",
-    "docs/demo",
-    "docs/wasmer-host",
-    "docs/wasmer-service-worker.js",
-    "demo/fonts",
-    "demo/fonts.css",
+    "website/*.png",
+    "website/assets/fonts",
+    "website/assets/fonts.css",
+    "website/demo",
+    "website/wasmer-host",
+    "website/wasmer-service-worker.js",
+    "rust/demo/fonts",
+    "rust/demo/fonts.css",
+    "php/resources/lang",
     "**/package-lock.json",
+    "vendor",
 ]
+
+[default.extend-words]
+# The OpenDocument Format.
+ODF = "ODF"

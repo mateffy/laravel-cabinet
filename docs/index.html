@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>laravel-cabinet · Files for Laravel Rust, folders as paths</title>
-<meta name="description" content="Files for Laravel Rust: folders as paths, files on models, typed image variants, links and videos, an HTTP API, and React components.">
+<title>laravel-cabinet · Files and folders for Laravel Rust</title>
+<meta name="description" content="Files and folders for Laravel Rust apps: folders for each model, rules for each folder, thumbnails, videos and links, an HTTP API, and React components.">
 <meta property="og:title" content="laravel-cabinet · Files for Laravel Rust">
-<meta property="og:description" content="Folders as paths, files on models, typed image variants, links and videos, an HTTP API, and React components.">
+<meta property="og:description" content="Folders for each model, rules for each folder, thumbnails, videos and links, an HTTP API, and React components.">
 <meta property="og:image" content="https://laravel-cabinet.mateffy.org/assets/banner.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1.5' y='1.5' width='29' height='29' fill='%23b8a6ff' stroke='black' stroke-width='3'/><path d='M1.5 16h29' stroke='black' stroke-width='3'/><rect x='12' y='7' width='8' height='3.5' fill='black'/><rect x='12' y='21.5' width='8' height='3.5' fill='black'/></svg>">
@@ -562,8 +562,8 @@
         <span class="tag" style="background:var(--blue)">Crate + React</span>
         <span class="tag">Prototype · 0.1</span>
       </div>
-      <h1>Files for Laravel Rust, <mark>folders as paths.</mark></h1>
-      <p class="lead">Each model gets a folder from its key, such as <code>contacts/42</code>. You declare fixed folders and their rules in code, so there are no folder rows to create or backfill. A folder holds uploads, links, videos and records of your app. Image variants are a typed enum. An HTTP API and React components give your users a file browser.</p>
+      <h1>Files and folders for <mark>Laravel Rust</mark> apps</h1>
+      <p class="lead">Give each model of your app its own folders, such as Photos and Documents for each contact. Users upload files, add videos and links, and make subfolders. Each folder accepts only the files that you allow. The React components show the folders in a file browser.</p>
       <div class="ctas">
         <a class="btn violet" href="/demo/">Open the live demo <span class="k">8 MB</span></a>
         <a class="btn" href="#install">Get started</a>
@@ -572,7 +572,7 @@
         <div><dt>Crate</dt><dd><a href="https://crates.io/crates/laravel-cabinet">laravel-cabinet</a>, imported as <code>cabinet</code></dd></div>
         <div><dt>React</dt><dd><a href="https://www.npmjs.com/package/@laravel-cabinet/react">@laravel-cabinet/react</a>: browser, picker, form field</dd></div>
         <div><dt>Databases</dt><dd>SQLite, PostgreSQL, MySQL</dd></div>
-        <div><dt>Variants</dt><dd>Made in your binary, by imgproxy, by Cloudflare, or by your own adapter</dd></div>
+        <div><dt>Thumbnails</dt><dd>Made in your app, by imgproxy, by Cloudflare Images, or by your own service</dd></div>
         <div><dt>Framework</dt><dd><a href="https://laravel.com/rust/docs">Laravel Rust</a> 0.2</dd></div>
         <div><dt>Status</dt><dd>Prototype. The API can change before 1.0.</dd></div>
       </dl>
@@ -610,7 +610,7 @@
           <li><span class="m">POST</span><span class="p">/folders · Site visit</span><span class="s">201</span></li>
         </ol>
       </div>
-      <figcaption>The React <code class="short">FileBrowser</code>, on the HTTP API of the crate.</figcaption>
+      <figcaption>The React <code class="short">FileBrowser</code> component, connected to the HTTP API of the crate.</figcaption>
     </figure>
   </div>
 </div>
@@ -619,26 +619,26 @@
   <div class="wrap">
     <div class="sec-head">
       <span class="sec-no">Features</span>
-      <h2>Folders, files and the rules for them</h2>
-      <p>The crate stores files, links and records in folders, and checks what each folder accepts. The React package gives your users a file browser for it.</p>
+      <h2>What you can do</h2>
+      <p>Store files for the models of your app. Control what each folder accepts. Show the folders to your users in a file browser.</p>
     </div>
     <div class="features" data-stagger>
 
       <article class="feature f-violet reveal">
-        <div class="fhead"><span>01 · Paths</span><i></i></div>
-        <h3>A folder is a path, not a row</h3>
-        <p>A model's folder comes from its key. Contact 42 has <code>contacts/42</code> and its fixed folders as soon as the contact exists. You don't create rows for them, and you don't backfill old models.</p>
+        <div class="fhead"><span>01 · Models</span><i></i></div>
+        <h3>Folders for each model</h3>
+        <p>Each model of your app can have a folder, such as <code>contacts/42</code> for contact 42. It contains the folders that you declare, such as Photos and Documents. These folders exist when the model exists. Users cannot rename or delete them.</p>
         <div class="viz" data-viz="paths">
           <div class="viz-code"><span class="k">let</span> contact = Contact::<span class="f">find</span>(<span class="n" data-id>42</span>)</div>
           <div class="path-big" data-path>contacts/<b>42</b>/photos</div>
-          <div class="counter"><span>rows in cabinet_folders</span><b>0</b></div>
+          <div class="counter"><span>fixed folders</span><b>4</b></div>
         </div>
       </article>
 
       <article class="feature f-yellow reveal">
         <div class="fhead"><span>02 · Rules</span><i></i></div>
-        <h3>Fixed folders with rules, in code</h3>
-        <p>An enum declares the fixed folders: their kinds, sources, size limit, variants, and whether they hold one entry. Users can't rename or delete them. A folder that a user makes inside one takes its rules.</p>
+        <h3>Rules for each folder</h3>
+        <p>Set what each folder accepts: kinds of file, sources, and a maximum size. A folder can also hold only one file, such as a logo. If a folder refuses a file, the file browser shows the reason. Subfolders that users make use the same rules.</p>
         <div class="viz" data-viz="rules">
           <div class="rows">
             <div class="on"><span>storefront.jpg → photos</span><b class="yes">added</b></div>
@@ -650,9 +650,9 @@
       </article>
 
       <article class="feature f-pink reveal">
-        <div class="fhead"><span>03 · Variants</span><i></i></div>
-        <h3>Typed image variants, defined once</h3>
-        <p>One enum lists your variants with size, fit, format and quality. Code asks for <code>Variant::Thumb</code>, not for a string. The app doesn't start if a folder uses a variant that isn't registered.</p>
+        <div class="fhead"><span>03 · Image sizes</span><i></i></div>
+        <h3>Image sizes in one place</h3>
+        <p>Declare the image sizes of your app in one enum, such as a thumbnail of 320 × 320 pixels in WebP. Your code asks for <code>Variant::Thumb</code>. If the name is wrong, the code does not compile.</p>
         <div class="viz" data-viz="variants">
           <div class="viz-code">entry.<span class="f">url</span>(Variant::<span class="n" data-variant>Thumb</span>)</div>
           <div class="variant-fig">
@@ -667,9 +667,9 @@
       </article>
 
       <article class="feature f-blue reveal">
-        <div class="fhead"><span>04 · Transformers</span><i></i></div>
-        <h3>Transformers are adapters</h3>
-        <p>A transformer makes the variants. <code>Native</code> resizes in your binary and stores the result next to the original, also in WebAssembly. <code>Imgproxy</code> and <code>Cloudflare</code> build URLs and store nothing. Or write your own.</p>
+        <div class="fhead"><span>04 · Thumbnails</span><i></i></div>
+        <h3>Thumbnails from your app or a service</h3>
+        <p>Select where thumbnails are made. <code>Native</code> resizes images in your app and stores them. <code>Imgproxy</code> and <code>Cloudflare</code> resize images on their servers, so your app stores no thumbnails. You can also connect your own image service.</p>
         <div class="viz" data-viz="transformers">
           <div class="tabs"><span class="on">Native</span><span>Imgproxy</span><span>Cloudflare</span></div>
           <div class="url-out" data-out>/cabinet/entries/01JF…/variants/<span class="hl">thumb</span></div>
@@ -679,8 +679,8 @@
 
       <article class="feature f-green reveal">
         <div class="fhead"><span>05 · Sources</span><i></i></div>
-        <h3>Uploads, videos, links and IDs</h3>
-        <p>An entry is a stored file, a YouTube or Vimeo video, a link, or an item of your own source. <code>Link</code> stores IDs of other apps, such as <code>spotify:</code> URIs, and never fetches them. Rules check the kind: a YouTube video and an MP4 are both <code>Video</code>.</p>
+        <h3>Files, videos and links</h3>
+        <p>A folder holds uploaded files, YouTube and Vimeo videos, and web links. It can also hold links to other apps, such as <code>spotify:</code> URIs. A pasted video link shows the title and the thumbnail of the video. A folder for videos accepts MP4 files and YouTube links.</p>
         <div class="viz" data-viz="sources">
           <div class="field"><span data-typed>https://youtu.be/Acme-Tour01</span></div>
           <div class="verdict" data-verdict><b class="yes">youtube</b><b class="meh">video</b><b>ID Acme-Tour01</b></div>
@@ -690,8 +690,8 @@
 
       <article class="feature f-white reveal">
         <div class="fhead"><span>06 · Access</span><i></i></div>
-        <h3>Closed until you allow access</h3>
-        <p>The HTTP API is on by default. When no authorizer is registered, the app refuses to start. Your closure gets the user, the action and the folder, and decides.</p>
+        <h3>You decide who has access</h3>
+        <p>Write one function that allows or refuses each request. The function gets the user, the action and the folder. If the HTTP API is on and this function is missing, the app does not start.</p>
         <div class="viz" data-viz="auth">
           <div class="rows">
             <div class="on"><span>boot · no authorizer<small>cabinet is misconfigured</small></span><b class="no">stop</b></div>
@@ -704,8 +704,8 @@
 
       <article class="feature f-pink reveal">
         <div class="fhead"><span>07 · Sharing</span><i></i></div>
-        <h3>One file, many places</h3>
-        <p><code>copy_to</code> puts an entry in a second folder. Both entries share one stored file. <code>usages()</code> tells where a file is used, and the file is deleted with its last entry.</p>
+        <h3>One file in many folders</h3>
+        <p>Put a file in more than one folder. The disk keeps only one copy. The file browser shows where the file is used. When a user removes the file from the last folder, cabinet deletes the file from the disk.</p>
         <div class="viz" data-viz="share">
           <div class="share">
             <div class="places" data-places><div>contacts/42/photos</div><div>shared/brand</div></div>
@@ -717,8 +717,8 @@
 
       <article class="feature f-yellow reveal">
         <div class="fhead"><span>08 · Tenants</span><i></i></div>
-        <h3>Works with laravel-tenants</h3>
-        <p>With the <code>tenants</code> feature, files of a tenant go to the tenant's directory, and cabinet's tables live in the tenant's database. Delete the tenant, and its files go with it.</p>
+        <h3>Files for each tenant</h3>
+        <p>With <a href="https://laravel-tenants.mateffy.org">laravel-tenants</a>, each tenant has its own files and its own database tables. Users of one tenant cannot get the files of a different tenant. When you delete a tenant, its files are deleted too.</p>
         <div class="viz" data-viz="tenants">
           <div class="tenants">
             <div class="tenant acme"><h4><span>acme</span><span>db</span></h4><ul data-tenant="acme"><li>tenants/acme/cabinet/01JF…/logo.png</li><li>cabinet_entries · 1 row</li></ul></div>
@@ -730,14 +730,14 @@
 
     <div class="from reveal">
       <div>
-        <h3>From the PHP package</h3>
-        <p>A port and redesign of the PHP packages <a href="https://github.com/Capevace/cabinet">capevace/cabinet</a> and <a href="https://github.com/Capevace/cabinet-ui">cabinet-ui</a>.</p>
+        <h3>Based on the PHP package</h3>
+        <p>laravel-cabinet is a Rust version of the PHP packages <a href="https://github.com/Capevace/cabinet">capevace/cabinet</a> and <a href="https://github.com/Capevace/cabinet-ui">cabinet-ui</a>. The differences:</p>
       </div>
       <ul>
-        <li><span>Folders are paths. There are no directory rows to create or backfill.</span></li>
-        <li><span>Variants are a typed enum. The compiler checks the names.</span></li>
-        <li><span>Transformers are adapters. The crate has no built-in conversions to configure.</span></li>
-        <li><span>An HTTP API with an authorizer, and React components instead of Livewire and Filament.</span></li>
+        <li><span>React components, instead of Livewire and Filament components.</span></li>
+        <li><span>An HTTP API, with one function that controls access.</span></li>
+        <li><span>Image sizes in an enum. The compiler finds wrong names.</span></li>
+        <li><span>Thumbnails from your app, from imgproxy, or from Cloudflare Images.</span></li>
       </ul>
     </div>
   </div>
@@ -748,7 +748,7 @@
     <div class="sec-head">
       <span class="sec-no">How it works</span>
       <h2>Four requests, step by step</h2>
-      <p>The file browser on the page talks to your app. Your app keeps rows in the database and files on the disk, and asks YouTube about a pasted link.</p>
+      <p>The file browser sends requests to your app. Your app keeps entries in the database and files on the disk. For a YouTube link, it gets the title from YouTube.</p>
     </div>
     <div class="flow-scene reveal" data-flow>
       <div class="flow-head">
@@ -765,13 +765,13 @@
         <button type="button" data-flow-step><b>1 · Upload</b>Cabinet checks the rules, stores the file and adds an entry.</button>
         <button type="button" data-flow-step><b>2 · Variant</b><code class="short">Native</code> makes the thumbnail on the first request.</button>
         <button type="button" data-flow-step><b>3 · Link</b>A YouTube URL becomes an entry. No file is stored.</button>
-        <button type="button" data-flow-step><b>4 · List</b>Fixed folders come from code, the rest from rows.</button>
+        <button type="button" data-flow-step><b>4 · List</b>The list shows the fixed folders from your code and the other folders from the database.</button>
       </div>
     </div>
     <div class="parts" data-stagger>
       <div class="part reveal"><h3>cabinet_files</h3><p>One row for each stored file: disk, path, MIME type, size, checksum, and the variants made in the app.</p></div>
       <div class="part reveal"><h3>cabinet_entries</h3><p>One row for each place: the folder path, the name, the kind and source, and a file, an external ID, or a record.</p></div>
-      <div class="part reveal"><h3>cabinet_folders</h3><p>Only dynamic folders, with optional rules of their own. Fixed folders and model folders have no row.</p></div>
+      <div class="part reveal"><h3>cabinet_folders</h3><p>The folders that users or your code make, with optional rules. Fixed folders and model folders are not in this table.</p></div>
       <div class="part reveal"><h3>the disk</h3><p>Files go to <code>cabinet/{file id}/{name}</code> on <code class="short">CABINET_DISK</code>. Native variants go next to them.</p></div>
     </div>
   </div>
@@ -799,7 +799,7 @@
           <dt>Data</dt><dd>Stays in your browser. A reload starts again.</dd>
           <dt>Download</dt><dd>About 8 MB, one time</dd>
           <dt>Browsers</dt><dd>Current Chrome, Edge and Firefox</dd>
-          <dt>Note</dt><dd>The sandbox can't reach YouTube, so a pasted video gets its ID as its name.</dd>
+          <dt>Note</dt><dd>The sandbox cannot reach YouTube, so a pasted video gets its ID as its name.</dd>
         </dl>
       </div>
       <a class="demo-shot" href="/demo/">
@@ -940,7 +940,7 @@
         &lt;/<span class="n">CabinetProvider</span>&gt;
     );
 }</pre>
-          <p>Pass <code>contact.folder().path()</code> from the handler as <code>folder</code>. The user can't go above <code>root</code>.</p>
+          <p>Pass <code>contact.folder().path()</code> from the handler as <code>folder</code>. The user cannot go above <code>root</code>.</p>
         </div>
       </div>
     </div>
@@ -983,13 +983,13 @@
 
         <article class="doc" id="doc-paths">
           <h3>Folders and paths</h3>
-          <p>A folder is a path, such as <code>contacts/42/photos</code>. A <code>Folder</code> value costs nothing: the crate stores nothing until you add something to the folder, or create it as an empty dynamic folder.</p>
+          <p>Each folder has a path, such as <code>contacts/42/photos</code>. There are three types of folder. Only dynamic folders have a row in the database.</p>
           <div class="table-wrap"><table>
-            <thead><tr><th>Kind</th><th>Comes from</th><th>Stored</th><th>Users may</th></tr></thead>
+            <thead><tr><th>Type</th><th>Comes from</th><th>Database row</th><th>Users can</th></tr></thead>
             <tbody>
-              <tr><td>Fixed</td><td class="wrap-ok"><code>#[derive(cabinet::Folders)]</code>, on a model or with <code>.fixed::&lt;F&gt;("shared")</code></td><td>nothing</td><td>open it, add to it</td></tr>
-              <tr><td>Model</td><td class="wrap-ok"><code>HasFolder::BASE</code> and the model's key</td><td>nothing</td><td>open it</td></tr>
-              <tr><td>Dynamic</td><td class="wrap-ok"><code>create()</code>, or an entry added to a path that doesn't exist yet</td><td>a row in <code>cabinet_folders</code></td><td>rename, move, delete</td></tr>
+              <tr><td>Fixed</td><td class="wrap-ok"><code>#[derive(cabinet::Folders)]</code>, on a model or with <code>.fixed::&lt;F&gt;("shared")</code></td><td>no</td><td>open it, add to it</td></tr>
+              <tr><td>Model</td><td class="wrap-ok"><code>HasFolder::BASE</code> and the model's key</td><td>no</td><td>open it</td></tr>
+              <tr><td>Dynamic</td><td class="wrap-ok"><code>create()</code>, or an entry added to a path that does not exist yet</td><td>yes, in <code>cabinet_folders</code></td><td>rename, move, delete</td></tr>
             </tbody>
           </table></div>
           <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>Folders in code</b></div>
@@ -1033,7 +1033,7 @@ Folder::<span class="f">parse</span>(<span class="s">"reports/2026"</span>)?.<sp
               <tr><td><code>variants = [Variant::Thumb]</code></td><td>The variants its images get</td><td>none</td></tr>
             </tbody>
           </table></div>
-          <p>The kinds are <code>Image</code>, <code>Video</code>, <code>Audio</code>, <code>Pdf</code>, <code>Document</code>, <code>Spreadsheet</code>, <code>Presentation</code>, <code>Archive</code>, <code>Text</code>, <code>Link</code>, <code>Record</code> and <code>Other</code>. The crate gets the kind of a file from its contents, or from its extension when the contents don't tell.</p>
+          <p>The kinds are <code>Image</code>, <code>Video</code>, <code>Audio</code>, <code>Pdf</code>, <code>Document</code>, <code>Spreadsheet</code>, <code>Presentation</code>, <code>Archive</code>, <code>Text</code>, <code>Link</code>, <code>Record</code> and <code>Other</code>. The crate gets the kind of a file from its contents, or from its extension when the contents do not tell.</p>
           <p>A dynamic folder takes the rules of the nearest fixed folder above it. It can narrow them, but not widen them:</p>
           <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>Narrow the rules</b></div>
 <pre><span class="k">use</span> cabinet::{Kind, Rules};
@@ -1041,7 +1041,7 @@ Folder::<span class="f">parse</span>(<span class="s">"reports/2026"</span>)?.<sp
 <span class="k">let</span> scans = contact.<span class="f">files</span>(ContactFolder::Documents)
     .<span class="f">create_with</span>(<span class="s">"Scans"</span>, Some(Rules::<span class="f">new</span>().<span class="f">accepts</span>([Kind::Pdf]).<span class="f">max_megabytes</span>(<span class="n">2</span>)))
     .<span class="k">await</span>?;</pre></div>
-          <p>An entry that a folder doesn't accept gives <code>Error::Rejected</code>, and the HTTP API answers <code>422</code> with the reason:</p>
+          <p>An entry that a folder does not accept gives <code>Error::Rejected</code>, and the HTTP API answers <code>422</code> with the reason:</p>
           <ul class="facts">
             <li><code>this folder accepts image, not pdf</code></li>
             <li><code>this folder accepts entries from disk, youtube, not from vimeo</code></li>
@@ -1070,7 +1070,7 @@ Folder::<span class="f">parse</span>(<span class="s">"reports/2026"</span>)?.<sp
 contact.<span class="f">folder</span>();                              <span class="c">// contacts/42</span>
 contact.<span class="f">files</span>(ContactFolder::Photos);         <span class="c">// contacts/42/photos</span>
 cabinet::folder::<span class="f">of</span>::&lt;Contact&gt;(<span class="s">"42"</span>);       <span class="c">// contacts/42, from a key</span></pre></div>
-          <p>Two model types can't share a <code>BASE</code>. The app doesn't start when they do.</p>
+          <p>Two model types cannot share a <code>BASE</code>. The app does not start when they do.</p>
           <p>When you delete a model, delete its files too: call <code>contact.folder().clear_recursive()</code> in a listener of its <code>Deleted</code> event. See <a href="#doc-limits">Limits</a> for why the listener must not be queued.</p>
         </article>
 
@@ -1146,7 +1146,7 @@ entry.<span class="f">delete</span>().<span class="k">await</span>?;            
               <tr><td><code>cover(w, h)</code></td><td>Fills <code>w</code> × <code>h</code>, and crops what is outside</td></tr>
               <tr><td><code>contain(w, h)</code></td><td>Fits inside <code>w</code> × <code>h</code>, and keeps the aspect ratio</td></tr>
               <tr><td><code>fill(w, h)</code></td><td>Stretches to <code>w</code> × <code>h</code></td></tr>
-              <tr><td><code>width(w)</code>, <code>height(h)</code></td><td>One side; the other follows the aspect ratio</td></tr>
+              <tr><td><code>width(w)</code>, <code>height(h)</code></td><td>One side. The other side follows the aspect ratio.</td></tr>
               <tr><td><code>format = Webp</code></td><td><code>Webp</code>, <code>Jpeg</code>, <code>Png</code> or <code>Avif</code>. Default: the original's format</td></tr>
               <tr><td><code>quality = 80</code></td><td>The quality of lossy formats, from 1 to 100</td></tr>
               <tr><td><code>name = "hero"</code></td><td>The name in URLs, instead of the snake case name</td></tr>
@@ -1163,9 +1163,9 @@ entry.<span class="f">delete</span>().<span class="k">await</span>?;            
             </tbody>
           </table></div>
           <ul class="facts">
-            <li><code>Native</code> makes a variant on the first request for it, or before with <code>laravel cabinet:variants</code>. It reads PNG, JPEG, WebP and GIF, and writes PNG, JPEG and lossless WebP. AVIF becomes WebP. It doesn't resize images of more than 40 megapixels; change the limit with <code>.max_pixels(n)</code>.</li>
-            <li>A URL with a variant name that isn't in the enum gives <code>404</code>.</li>
-            <li>The app doesn't start when a folder uses a variant that isn't registered with <code>.variants::&lt;Variant&gt;()</code>.</li>
+            <li><code>Native</code> makes a variant on the first request for it, or before with <code>laravel cabinet:variants</code>. It reads PNG, JPEG, WebP and GIF, and writes PNG, JPEG and lossless WebP. AVIF becomes WebP. It does not resize images of more than 40 megapixels. To change the limit, use <code>.max_pixels(n)</code>.</li>
+            <li>A URL with a variant name that is not in the enum gives <code>404</code>.</li>
+            <li>The app does not start when a folder uses a variant that is not registered with <code>.variants::&lt;Variant&gt;()</code>.</li>
           </ul>
           <div class="pair">
             <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>A transformer of your own</b></div>
@@ -1207,7 +1207,7 @@ entry.<span class="f">delete</span>().<span class="k">await</span>?;            
               <tr><td>your own</td><td>an ID</td><td>your choice</td><td class="wrap-ok">Implement <code>cabinet::sources::Source</code></td></tr>
             </tbody>
           </table></div>
-          <p><code>Link</code> stores IDs of other apps without a reachable URL, such as <code>spotify:track:…</code> or <code>figma://file/…</code>. Allow a scheme with <code>Scheme</code>. A URI with a scheme that you didn't allow, such as <code>javascript:</code>, is refused.</p>
+          <p><code>Link</code> stores IDs of other apps without a reachable URL, such as <code>spotify:track:…</code> or <code>figma://file/…</code>. Allow a scheme with <code>Scheme</code>. A URI with a scheme that you did not allow, such as <code>javascript:</code>, is refused.</p>
           <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/app.rs</b></div>
 <pre><span class="c">// track_id: your function that reads the ID from spotify:track:{id}</span>
 .<span class="f">source</span>(Link::<span class="f">new</span>().<span class="f">scheme</span>(
@@ -1246,7 +1246,7 @@ entry.<span class="f">delete</span>().<span class="k">await</span>?;            
           <ul class="facts">
             <li>Register it with <code>.source(AcmeScans)</code>. A source with the same name replaces the earlier one.</li>
             <li>Embeds come only from a source's own template, never from what a user typed. The React components show only <code>https://</code> embeds, in a sandboxed frame.</li>
-            <li>A failed <code>resolve</code> doesn't stop the entry. <code>cabinet:refresh</code> asks the sources again later.</li>
+            <li>A failed <code>resolve</code> does not stop the entry. <code>cabinet:refresh</code> asks the sources again later.</li>
           </ul>
         </article>
 
@@ -1293,7 +1293,7 @@ contact.<span class="f">files</span>(ContactFolder::Documents).<span class="f">a
           </table></div>
           <ul class="facts">
             <li>Status codes: <code>403</code> when the authorizer refuses or a folder is fixed, <code>404</code> for an unknown entry, folder or variant, <code>409</code> for a folder that exists, <code>422</code> for a rejected entry, an invalid path or an unknown URL.</li>
-            <li><code>/content</code> sends a file inline only when its type can't run scripts: images except SVG, video, audio, PDF, plain text and CSV. Other files, such as HTML and SVG, go out as <code>application/octet-stream</code>.</li>
+            <li><code>/content</code> sends a file inline only when its type cannot run scripts: images except SVG, video, audio, PDF, plain text and CSV. Other files, such as HTML and SVG, go out as <code>application/octet-stream</code>.</li>
             <li>Uploads larger than <code>CABINET_MAX_UPLOAD_MEGABYTES</code> are refused before the handler runs.</li>
           </ul>
           <p>Every handler is public in <code>cabinet::http</code>. Set <code>CABINET_ROUTES=false</code> and add the routes yourself, for example with your own middleware around them:</p>
@@ -1306,7 +1306,7 @@ contact.<span class="f">files</span>(ContactFolder::Documents).<span class="f">a
 
         <article class="doc" id="doc-auth">
           <h3>Authorization</h3>
-          <p>The API is closed until you allow access. When the API is on and no authorizer is registered, the app doesn't start. It says why: <code>the HTTP API is on, but no authorizer is registered</code>.</p>
+          <p>The API is closed until you allow access. When the API is on and no authorizer is registered, the app does not start. It says why: <code>the HTTP API is on, but no authorizer is registered</code>.</p>
           <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/app.rs</b></div>
 <pre><span class="k">use</span> cabinet::Action;
 
@@ -1337,7 +1337,7 @@ contact.<span class="f">files</span>(ContactFolder::Documents).<span class="f">a
 
         <article class="doc" id="doc-react">
           <h3>React components</h3>
-          <p>The npm package <a href="https://www.npmjs.com/package/@laravel-cabinet/react"><code>@laravel-cabinet/react</code></a> needs React 19 and has no other runtime dependencies. The client reads the <code>XSRF-TOKEN</code> cookie and sends it on each request that isn't <code>GET</code>.</p>
+          <p>The npm package <a href="https://www.npmjs.com/package/@laravel-cabinet/react"><code>@laravel-cabinet/react</code></a> needs React 19 and has no other runtime dependencies. The client reads the <code>XSRF-TOKEN</code> cookie and sends it on each request that is not <code>GET</code>.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Component</th><th>Is</th></tr></thead>
             <tbody>
@@ -1403,11 +1403,11 @@ providers.<span class="f">add</span>(CabinetServiceProvider::<span class="f">new
           <div class="table-wrap"><table>
             <thead><tr><th>Variable</th><th>Default</th><th>Means</th></tr></thead>
             <tbody>
-              <tr><td><code>CABINET_DISK</code></td><td><code>local</code></td><td>The disk for files and variants. The app doesn't start if it isn't configured.</td></tr>
+              <tr><td><code>CABINET_DISK</code></td><td><code>local</code></td><td>The disk for files and variants. The app does not start if it is not configured.</td></tr>
               <tr><td><code>CABINET_DIRECTORY</code></td><td><code>cabinet</code></td><td>The directory on the disk</td></tr>
               <tr><td><code>CABINET_CONNECTION</code></td><td>the default</td><td>The database connection of the tables</td></tr>
               <tr><td><code>CABINET_ROUTES</code></td><td><code>true</code></td><td>Registers the HTTP API</td></tr>
-              <tr><td><code>CABINET_PREFIX</code></td><td><code>/cabinet</code></td><td>Where the API is. Starts with <code>/</code>, doesn't end with one.</td></tr>
+              <tr><td><code>CABINET_PREFIX</code></td><td><code>/cabinet</code></td><td>Where the API is. Starts with <code>/</code>, does not end with one.</td></tr>
               <tr><td><code>CABINET_MAX_UPLOAD_MEGABYTES</code></td><td><code>100</code></td><td>The largest upload the API accepts. A folder's rules can lower it.</td></tr>
               <tr><td><code>CABINET_URL_MINUTES</code></td><td><code>60</code></td><td>How long a temporary URL to a file works</td></tr>
               <tr><td><code>CABINET_DELETE_ORPHANS</code></td><td><code>true</code></td><td>Deletes a stored file with its last entry</td></tr>
@@ -1438,7 +1438,7 @@ laravel cabinet:clean --dry-run</pre></div>
             <div class="limit"><h4>Three disk drivers</h4><p>Disks are local, S3 and Laravel Cloud only. There is no way to add a driver, such as FTP.</p></div>
             <div class="limit"><h4>Visibility per disk</h4><p>Visibility is set for a disk, not for a file. Private files use temporary URLs or the API.</p></div>
             <div class="limit"><h4>One byte range</h4><p>A request can ask for one byte range, not for several.</p></div>
-            <div class="limit"><h4>Deleted events</h4><p>Queued listeners can't handle <code>Deleted</code> events, and bulk deletes skip events. Delete a model's files in a listener that runs at once, with <code>folder.clear_recursive()</code>. Run <code>cabinet:clean</code> for what bulk deletes leave.</p></div>
+            <div class="limit"><h4>Deleted events</h4><p>Queued listeners cannot handle <code>Deleted</code> events, and bulk deletes skip events. Delete a model's files in a listener that runs at once, with <code>folder.clear_recursive()</code>. Run <code>cabinet:clean</code> for what bulk deletes leave.</p></div>
           </div>
         </article>
       </div>

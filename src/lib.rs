@@ -1,4 +1,4 @@
-//! Files for [Laravel Rust](https://laravel.com/rust/docs): a folder is a path, not a row.
+//! Files and folders for [Laravel Rust](https://laravel.com/rust/docs) apps.
 //!
 //! Each model has a folder of its own, from its key, with fixed folders that you declare in code.
 //! Users add folders anywhere inside them, also inside fixed folders. A folder holds entries: a

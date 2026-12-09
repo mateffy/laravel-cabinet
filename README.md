@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://laravel-cabinet.mateffy.org"><img src="https://raw.githubusercontent.com/mateffy/laravel-rust-cabinet/main/docs/assets/banner.png" alt="laravel-cabinet: files for Laravel Rust, folders as paths" width="100%"></a>
+  <a href="https://laravel-cabinet.mateffy.org"><img src="https://raw.githubusercontent.com/mateffy/laravel-rust-cabinet/main/docs/assets/banner.png" alt="laravel-cabinet: files and folders for Laravel Rust apps" width="100%"></a>
 </p>
 
 <h3 align="center">
@@ -23,10 +23,10 @@
 
 ---
 
-**Files for [Laravel Rust](https://laravel.com/rust/docs): folders as paths, files on models, typed image variants, links and videos, an HTTP API, and React components.**
+**Files and folders for [Laravel Rust](https://laravel.com/rust/docs) apps.** Give each model of your app its own folders. Users upload files, add videos and links, and make subfolders. Each folder accepts only the files that you allow. The React components show the folders in a file browser.
 
 ```rust
-// Every contact has a folder of its own, at `contacts/{id}`. Nothing to create or backfill.
+// Each contact has its own folder at `contacts/{id}`, with the folders Photos, Videos and Logo in it.
 contact.files(ContactFolder::Photos).add_upload(&upload).await?;
 contact.files(ContactFolder::Videos).add_url("https://youtu.be/aqz-KE-bpKQ").await?;
 
@@ -58,14 +58,15 @@ let logo = contact.files(ContactFolder::Logo).first_url(Variant::Thumb).await?;
 
 ## How it works
 
-- **A folder is a path.** `contacts/42/photos` is a folder because a model or code says so, not because a row exists. A model's folder exists as soon as the model does.
-- **Fixed folders** are declared in code, with rules: which kinds they accept, from which sources, how large, and which image variants they get. Users can't rename or delete them.
-- **Dynamic folders** are made by users or code, anywhere: at the top, inside a fixed folder, or inside another dynamic folder. They take the rules of the nearest fixed folder, and may narrow them.
-- **An entry** is something in a folder: a file on a disk, an item of a source (a YouTube video, a link, a `spotify:` ID), or a model of your app. One stored file can be in several folders; it is deleted with its last entry.
-- **Variants** are one enum that you define once. A transformer makes them: in your binary, or by URL with imgproxy or Cloudflare.
-- **The HTTP API** serves the React components. It is closed until you register an authorizer.
+- **Model folders.** Each model of your app can have a folder, such as `contacts/42` for contact 42. The folder exists when the model exists. You do not create it.
+- **Fixed folders** are the folders that you declare in code, such as Photos and Documents. Each fixed folder has rules: the kinds of file it accepts, the sources, the maximum size, and the image sizes. Users cannot rename or delete fixed folders.
+- **Dynamic folders** are the folders that users or your code make. You can make them at the top, in a fixed folder, or in a different dynamic folder. A dynamic folder uses the rules of the nearest fixed folder above it. It can make these rules stricter.
+- **An entry** is an item in a folder: a file on a disk, a YouTube or Vimeo video, a link, or a model of your app. A link can also point to a different app, such as a `spotify:` URI.
+- **One file can be in many folders.** The disk keeps one copy. When the last entry of the file is deleted, cabinet deletes the file from the disk.
+- **Variants** are the image sizes of your app, in one enum. A transformer makes them: in your app, with imgproxy, or with Cloudflare Images.
+- **The HTTP API** sends data to the React components. It refuses all requests until you register an authorizer.
 
-Three tables hold it all: `cabinet_files`, `cabinet_entries`, and `cabinet_folders` (dynamic folders only).
+Cabinet uses three tables: `cabinet_files`, `cabinet_entries` and `cabinet_folders`. Only dynamic folders have a row in `cabinet_folders`.
 
 ## Setup
 
@@ -331,7 +332,12 @@ These come from Laravel Rust 0.2:
 
 ## Inspiration
 
-A port and redesign of the PHP packages [capevace/cabinet](https://github.com/Capevace/cabinet) and [cabinet-ui](https://github.com/Capevace/cabinet-ui). The changes: folders are paths, so there are no directory rows to create or backfill; variants are a typed enum; transformers are adapters; there is an HTTP API with an authorizer; and the components are React instead of Livewire and Filament.
+laravel-cabinet is a Rust version of the PHP packages [capevace/cabinet](https://github.com/Capevace/cabinet) and [cabinet-ui](https://github.com/Capevace/cabinet-ui). The differences:
+
+- React components, instead of Livewire and Filament components.
+- An HTTP API, with one function that controls access.
+- Image sizes in an enum. The compiler finds wrong names.
+- Thumbnails from your app, from imgproxy, or from Cloudflare Images.
 
 ## Disclaimer
 

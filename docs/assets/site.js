@@ -286,7 +286,7 @@ function features() {
   if (reducedMotion) return;
   const viz = (name) => document.querySelector(`[data-viz="${name}"]`);
 
-  // A model's key gives its folder's path. No row is written.
+  // A model's key gives its folder's path, and the fixed folders appear inside it.
   const paths = viz('paths');
   if (paths) {
     const id = paths.querySelector('[data-id]');
@@ -308,8 +308,10 @@ function features() {
       await step(250);
       path.innerHTML = `contacts/<b class="seg in">${key}</b>`;
       await step(500);
-      for (const name of fixed.slice(0, 2 + (turn % 3))) {
+      rows.textContent = '0';
+      for (const [index, name] of fixed.slice(0, 2 + (turn % 3)).entries()) {
         path.innerHTML = `contacts/<b>${key}</b>/<span class="seg in">${name}</span>`;
+        rows.textContent = String(index + 1);
         replay(rows, 'in');
         await step(800);
       }
@@ -949,13 +951,13 @@ function flow() {
           send: [{ wire: 'pageApp', label: 'contacts/42', color: '#fff' }],
         },
         {
-          caption: "The fixed folders come from your code. The contact's folder and its fixed folders have no rows.",
+          caption: 'The fixed folders come from your code. Cabinet does not read the database for them.',
           focus: ['app'],
           bubble: ['app', 'cabinet', 'ContactFolder::all() · 4 fixed'],
           before: () => setApp(true, 'listing'),
         },
         {
-          caption: 'Dynamic folders and entries come from the database.',
+          caption: 'The folders that users made, and all entries, come from the database.',
           focus: ['app', 'db'],
           bubble: ['app', 'cabinet', 'cabinet_folders · cabinet_entries'],
           send: [

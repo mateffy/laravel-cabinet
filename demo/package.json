@@ -1,0 +1,16 @@
+{
+    "name": "laravel-cabinet-demo-in-the-browser",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview"
+    },
+    "dependencies": {
+        "laravel-rust-wasm": "github:mateffy/laravel-rust-wasm#f3f169a"
+    },
+    "devDependencies": {
+        "vite": "7.3.8"
+    }
+}

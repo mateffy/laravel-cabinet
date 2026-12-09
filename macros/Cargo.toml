@@ -1,0 +1,22 @@
+[package]
+name = "laravel-cabinet-macros"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "The derive macros of laravel-cabinet: Variants and Folders"
+license = "MIT"
+repository = "https://github.com/mateffy/laravel-rust-cabinet"
+homepage = "https://laravel-cabinet.mateffy.org"
+documentation = "https://docs.rs/laravel-cabinet"
+readme = "README.md"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full"] }
+
+[lints]
+workspace = true

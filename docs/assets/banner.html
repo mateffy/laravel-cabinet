@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- The README banner. Render it at 1280×640 with a device scale of 2:
+     "Google Chrome" --headless --hide-scrollbars --force-device-scale-factor=2 \
+       --window-size=1280,640 --virtual-time-budget=3000 --screenshot=banner.png banner.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>laravel-cabinet banner</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  :root {
+    --ink: #000; --paper: #fff8e7; --white: #fff;
+    --yellow: #ffde59; --pink: #ff8fc8; --blue: #7fd1ff; --green: #8ff0a4; --red: #ff6b6b; --violet: #b8a6ff; --laravel: #ff2d20;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    position: relative;
+    background-color: var(--paper);
+    background-image: linear-gradient(rgba(0,0,0,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.08) 1px, transparent 1px);
+    background-size: 24px 24px;
+    font: 500 18px/1.4 "Space Grotesk", sans-serif;
+    color: var(--ink);
+  }
+  .field { position: absolute; border: 4px solid var(--ink); }
+  .field.violet { width: 560px; height: 760px; right: -120px; top: -60px; background: var(--violet); transform: rotate(8deg); }
+  .field.yellow { width: 260px; height: 260px; left: -90px; bottom: -110px; background: var(--yellow); transform: rotate(-14deg); }
+  .sticker {
+    position: absolute; display: inline-block; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
+    font: 700 15px/1 "Space Mono", monospace; text-transform: uppercase; letter-spacing: .04em; padding: 9px 12px;
+  }
+  .logo {
+    position: absolute; left: 72px; top: 92px;
+    display: inline-flex; align-items: center; gap: 22px;
+    background: var(--violet); border: 5px solid var(--ink); box-shadow: 12px 12px 0 var(--ink);
+    padding: 16px 30px 16px 26px;
+    font: 700 52px/1 "Space Mono", monospace; letter-spacing: -.02em;
+  }
+  /* A cabinet: two drawers with a handle each. */
+  .logo i { width: 38px; height: 44px; border: 6px solid var(--ink); background: var(--white); position: relative; }
+  .logo i::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; border-top: 6px solid var(--ink); }
+  .logo i::after { content: ""; position: absolute; left: 8px; width: 10px; top: 3px; height: 5px; background: var(--ink); box-shadow: 0 19px 0 var(--ink); }
+  h1 {
+    position: absolute; left: 72px; top: 262px; width: 600px;
+    font: 700 52px/1.08 "Space Grotesk", sans-serif; letter-spacing: -.025em;
+  }
+  h1 .laravel { color: var(--laravel); white-space: nowrap; }
+  h1 svg { width: 40px; height: 40px; vertical-align: -4px; margin-right: 6px; }
+  h1 .hl { background: var(--white); border: 4px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 0 10px; display: inline-block; margin-top: 8px; }
+  .tags { position: absolute; left: 72px; bottom: 64px; display: flex; gap: 12px; }
+  .note { position: absolute; left: 212px; bottom: 22px; margin: 0; font: 400 15px "Space Mono", monospace; color: #3a3a3a; }
+  .tags span {
+    border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); background: var(--white);
+    font: 700 15px/1 "Space Mono", monospace; text-transform: uppercase; padding: 9px 12px;
+  }
+  .tags span:nth-child(1) { background: var(--green); }
+  .tags span:nth-child(2) { background: var(--blue); }
+  .window {
+    position: absolute; right: 64px; top: 86px; width: 470px;
+    border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); background: var(--white);
+    transform: rotate(-2deg);
+  }
+  .bar { display: flex; gap: 8px; align-items: center; background: var(--ink); padding: 10px 12px; }
+  .bar span { width: 14px; height: 14px; border: 3px solid var(--paper); }
+  .bar span:nth-child(1) { background: var(--red); }
+  .bar span:nth-child(2) { background: var(--yellow); }
+  .bar span:nth-child(3) { background: var(--green); }
+  .addr { flex: 1; margin-left: 8px; background: #1d1d1d; border: 2px solid #444; color: var(--paper); padding: 3px 9px; font: 700 13px "Space Mono", monospace; white-space: nowrap; }
+  .head { padding: 12px 16px; background: var(--paper); border-bottom: 4px solid var(--ink); display: flex; gap: 6px; align-items: center; font: 700 15px "Space Mono", monospace; }
+  .head b { border: 3px solid var(--ink); background: var(--white); padding: 0 7px; font-weight: 700; }
+  .head b:last-of-type { background: var(--violet); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 16px; }
+  .tile { display: grid; gap: 4px; }
+  .art { position: relative; aspect-ratio: 4 / 3; border: 3px solid var(--ink); background: var(--paper); display: grid; place-items: center; overflow: hidden; }
+  .art svg.photo { width: 100%; height: 100%; display: block; }
+  .folder { position: relative; width: 52%; height: 42%; margin-top: 8%; border: 3px solid var(--ink); background: var(--yellow); }
+  .folder::before { content: ""; position: absolute; left: -3px; top: -11px; width: 45%; height: 8px; border: 3px solid var(--ink); border-bottom: 0; background: inherit; }
+  .folder.pink { background: var(--pink); }
+  .lock { position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; background: var(--ink); display: grid; place-items: center; }
+  .lock svg { width: 13px; height: 13px; }
+  .tile b { font-size: 15px; }
+  .tile small { font: 400 12px "Space Mono", monospace; color: #444; }
+  .video { background: #1d1b24; }
+  .play { width: 36px; height: 28px; background: var(--pink); border: 3px solid var(--ink); display: grid; place-items: center; }
+  .play::after { content: ""; border-left: 10px solid var(--ink); border-top: 7px solid transparent; border-bottom: 7px solid transparent; margin-left: 3px; }
+  .toast { margin: 0 16px 16px; background: var(--red); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: 7px 10px; font: 700 14px "Space Mono", monospace; }
+  .toast b { background: var(--ink); color: var(--white); padding: 0 6px; margin-right: 8px; }
+</style>
+</head>
+<body>
+  <div class="field violet"></div>
+  <div class="field yellow"></div>
+
+  <span class="sticker" style="left:72px;top:34px;background:var(--pink)">Laravel Rust</span>
+  <span class="sticker" style="left:248px;top:34px;background:var(--white)">Crate + React</span>
+
+  <div class="logo"><i></i>laravel-cabinet</div>
+
+  <h1>Files for <span class="laravel"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M23.642 5.43a.364.364 0 01.014.1v5.149c0 .135-.073.26-.189.326l-4.323 2.49v4.934a.378.378 0 01-.188.326L9.93 23.949a.316.316 0 01-.066.027c-.008.002-.016.008-.024.01a.348.348 0 01-.192 0c-.011-.002-.02-.008-.03-.012-.02-.008-.042-.014-.062-.025L.533 18.755a.376.376 0 01-.189-.326V2.974c0-.033.005-.066.014-.098.003-.012.01-.02.014-.032a.369.369 0 01.023-.058c.004-.013.015-.022.023-.033l.033-.045c.012-.01.025-.018.037-.027.014-.012.027-.024.041-.034H.53L5.043.05a.375.375 0 01.375 0L9.93 2.647h.002c.015.01.027.021.04.033l.038.027c.013.014.02.03.033.045.008.011.02.021.025.033.01.02.017.038.024.058.003.011.01.021.013.032.01.031.014.064.014.098v9.652l3.76-2.164V5.527c0-.033.004-.066.013-.098.003-.01.01-.02.013-.032a.487.487 0 01.024-.059c.007-.012.018-.02.025-.033.012-.015.021-.03.033-.043.012-.012.025-.02.037-.028.014-.01.026-.023.041-.032h.001l4.513-2.598a.375.375 0 01.375 0l4.513 2.598c.016.01.027.021.042.031.012.01.025.018.036.028.013.014.022.03.034.044.008.012.019.021.024.033.011.02.018.04.024.06.006.01.012.021.015.032zm-.74 5.032V6.179l-1.578.908-2.182 1.256v4.283zm-4.51 7.75v-4.287l-2.147 1.225-6.126 3.498v4.325zM1.093 3.624v14.588l8.273 4.761v-4.325l-4.322-2.445-.002-.003H5.04c-.014-.01-.025-.021-.04-.031-.011-.01-.024-.018-.035-.027l-.001-.002c-.013-.012-.021-.025-.031-.04-.01-.011-.021-.022-.028-.036h-.002c-.008-.014-.013-.031-.02-.047-.006-.016-.014-.027-.018-.043a.49.49 0 01-.008-.057c-.002-.014-.006-.027-.006-.041V5.789l-2.18-1.257zM5.23.81L1.47 2.974l3.76 2.164 3.758-2.164zm1.956 13.505l2.182-1.256V3.624l-1.58.91-2.182 1.255v9.435zm11.581-10.95l-3.76 2.163 3.76 2.163 3.759-2.164zm-.376 4.978L16.21 7.087 14.63 6.18v4.283l2.182 1.256 1.58.908zm-8.65 9.654l5.514-3.148 2.756-1.572-3.757-2.163-4.323 2.489-3.941 2.27z"/></svg>Laravel</span> Rust,<br><span class="hl">folders as paths.</span></h1>
+
+  <div class="tags"><span>Typed variants</span><span>HTTP API · React</span></div>
+  <p class="note">Third-party package, not an official Laravel product.</p>
+
+  <div class="window">
+    <div class="bar"><span></span><span></span><span></span><div class="addr">acme-crm.test/contacts/42</div></div>
+    <div class="head"><b>contacts</b>/<b>Globex</b>/<b>Photos</b></div>
+    <div class="grid">
+      <div class="tile"><div class="art"><i class="folder pink"></i></div><b>Site visit</b><small>folder</small></div>
+      <div class="tile"><div class="art"><svg class="photo" viewBox="0 0 80 60" preserveAspectRatio="xMidYMid slice"><rect width="80" height="60" fill="#7fd1ff"/><circle cx="60" cy="16" r="8" fill="#ffde59" stroke="#000" stroke-width="2"/><path d="M0 44 L22 26 L38 40 L52 30 L80 48 V60 H0 Z" fill="#8ff0a4" stroke="#000" stroke-width="2"/></svg></div><b>front-desk.jpg</b><small>variants/thumb</small></div>
+      <div class="tile"><div class="art"><svg class="photo" viewBox="0 0 80 60" preserveAspectRatio="xMidYMid slice"><rect width="80" height="60" fill="#ff8fc8"/><rect x="14" y="18" width="52" height="42" fill="#fff8e7" stroke="#000" stroke-width="2"/><rect x="24" y="30" width="12" height="12" fill="#7fd1ff" stroke="#000" stroke-width="2"/><rect x="44" y="30" width="12" height="30" fill="#b8a6ff" stroke="#000" stroke-width="2"/></svg></div><b>storefront.jpg</b><small>image · 2.4 MB</small></div>
+      <div class="tile"><div class="art"><i class="folder"></i><span class="lock"><svg viewBox="0 0 12 12"><rect x="2" y="5.5" width="8" height="6" fill="#fff"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke="#fff" stroke-width="1.6"/></svg></span></div><b>Documents</b><small>fixed</small></div>
+      <div class="tile"><div class="art video"><span class="play"></span></div><b>Acme tour</b><small>youtube</small></div>
+      <div class="tile"><div class="art"><i class="folder"></i><span class="lock"><svg viewBox="0 0 12 12"><rect x="2" y="5.5" width="8" height="6" fill="#fff"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke="#fff" stroke-width="1.6"/></svg></span></div><b>Logo</b><small>fixed · one</small></div>
+    </div>
+    <p class="toast"><b>422</b>this folder accepts image, not pdf</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,94 @@
+name: Rust
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Installs the toolchain and components from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-machete,taplo-cli,typos-cli
+      - run: scripts/check.sh
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install 1.99 --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: msrv
+      - name: Build with the minimum supported Rust version (rust-version in Cargo.toml)
+        run: cargo +1.99 check --workspace --all-features --all-targets
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [sqlite, postgres, mysql, mariadb]
+    services:
+      postgres:
+        image: ${{ matrix.driver == 'postgres' && 'postgres:17' || '' }}
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: ${{ matrix.driver == 'mysql' && 'mysql:8.4' || matrix.driver == 'mariadb' && 'mariadb:11' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MARIADB_ROOT_PASSWORD: secret
+        ports: ["33306:3306"]
+    env:
+      CABINET_TEST_DATABASE: >-
+        ${{ matrix.driver == 'postgres' && 'postgres://postgres@127.0.0.1:5432/cabinet_test'
+        || matrix.driver == 'mysql' && 'mysql://root:secret@127.0.0.1:33306/cabinet_test'
+        || matrix.driver == 'mariadb' && 'mariadb://root:secret@127.0.0.1:33306/cabinet_test' || '' }}
+      FEATURES: ${{ (matrix.driver == 'mysql' || matrix.driver == 'mariadb') && 'mysql' || matrix.driver }},native
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.driver }}
+      - name: Wait for MySQL
+        if: matrix.driver == 'mysql' || matrix.driver == 'mariadb'
+        run: |
+          for i in $(seq 1 60); do
+            nc -z 127.0.0.1 33306 && sleep 5 && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Test
+        run: |
+          [ -n "$CABINET_TEST_DATABASE" ] || unset CABINET_TEST_DATABASE
+          cargo test --workspace --no-default-features --features "$FEATURES" -- --test-threads=4
+
+  react:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/react
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex">
+<title>Not found · laravel-cabinet</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1.5' y='1.5' width='29' height='29' fill='%23b8a6ff' stroke='black' stroke-width='3'/><path d='M1.5 16h29' stroke='black' stroke-width='3'/><rect x='12' y='7' width='8' height='3.5' fill='black'/><rect x='12' y='21.5' width='8' height='3.5' fill='black'/></svg>">
+<link rel="stylesheet" href="/assets/fonts.css">
+<style>
+  :root { --ink: #000; --paper: #fff8e7; --white: #fff; --yellow: #ffde59; --pink: #ff8fc8; --violet: #b8a6ff; --line: 3px solid var(--ink); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
+    background-color: var(--paper);
+    background-image: linear-gradient(rgba(0,0,0,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.09) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: var(--ink); font: 500 18px/1.5 "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  }
+  main { max-width: 620px; background: var(--white); border: var(--line); box-shadow: 8px 8px 0 var(--ink); padding: 28px; }
+  .sticker { display: inline-block; background: var(--violet); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 5px 9px; font: 700 12px "Space Mono", monospace; text-transform: uppercase; letter-spacing: .04em; }
+  h1 { margin: 16px 0 10px; font-size: clamp(30px, 6vw, 42px); line-height: 1.1; letter-spacing: -.025em; }
+  p { margin: 0 0 14px; }
+  code { font: 400 15px "Space Mono", monospace; border: 2px solid var(--ink); padding: 0 5px; word-break: break-all; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 22px; }
+  .btn { display: inline-block; font-weight: 700; text-decoration: none; color: var(--ink); border: var(--line); box-shadow: 4px 4px 0 var(--ink); padding: 10px 18px; background: var(--white); }
+  .btn.violet { background: var(--violet); }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <span class="sticker" id="kind">404</span>
+  <div id="demo-link" hidden>
+    <h1>This link points into the live demo.</h1>
+    <p>The live demo runs directly in the browser that opened it, with its database and its files. A link to one of its pages, such as a contact, opens only in the same browser, while the demo is open.</p>
+    <p>For anyone else, the page does not exist: nothing is stored on a server.</p>
+  </div>
+  <div id="not-found">
+    <h1>This page does not exist.</h1>
+    <p>There is nothing at <code id="path"></code>.</p>
+  </div>
+  <div class="actions">
+    <a class="btn violet" href="/demo/">Open the live demo</a>
+    <a class="btn" href="/">laravel-cabinet</a>
+  </div>
+</main>
+<script>
+  // Paths such as /contacts/42 and /files belong to the live demo's app.
+  const path = location.pathname;
+  document.getElementById('path').textContent = path;
+  if (/^\/(contacts|files|cabinet)(\/|$)/.test(path)) {
+    document.getElementById('demo-link').hidden = false;
+    document.getElementById('not-found').hidden = true;
+    document.getElementById('kind').textContent = 'Live demo';
+  }
+</script>
+</body>
+</html>

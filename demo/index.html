@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Files demo · laravel-cabinet</title>
+        <meta
+            name="description"
+            content="The demo app of laravel-cabinet: a small CRM with folders, uploads, image variants, and videos, running fully in your browser."
+        />
+        <link rel="stylesheet" href="./style.css" />
+    </head>
+    <body>
+        <header class="bar">
+            <a class="logo" href="/"><i></i>laravel-cabinet</a>
+            <span class="bar-title">Files demo, <b>running in your browser</b></span>
+            <span class="status" id="status" data-state="busy"><i></i><span>Starting</span></span>
+            <nav class="bar-links">
+                <button class="button" id="console-toggle" type="button" aria-expanded="false" aria-controls="console">
+                    Console
+                </button>
+                <a class="button" href="/#demo"> How it works </a>
+            </nav>
+        </header>
+
+        <main class="stage" id="app"></main>
+
+        <script type="module" src="./main.js"></script>
+    </body>
+</html>

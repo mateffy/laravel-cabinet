@@ -1,0 +1,8 @@
+{
+    "features": {
+        "laravel-rust": ["database-sqlite"],
+        "laravel-cabinet": ["sqlite", "native"]
+    },
+    "files": ["public/build", "resources/views"],
+    "directories": ["storage/app", "storage/framework"]
+}

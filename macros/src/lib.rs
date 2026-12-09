@@ -1,0 +1,347 @@
+//! The derive macros of [laravel-cabinet](https://docs.rs/laravel-cabinet). Use them through the
+//! `cabinet` crate: `#[derive(cabinet::Variants)]` and `#[derive(cabinet::Folders)]`.
+
+use proc_macro::TokenStream;
+use proc_macro2::{Span, TokenStream as TokenStream2};
+use quote::{quote, quote_spanned};
+use syn::parse::{Parse, ParseStream};
+use syn::punctuated::Punctuated;
+use syn::spanned::Spanned;
+use syn::{Data, DeriveInput, Expr, Fields, Ident, LitStr, Token, parse_macro_input};
+
+/// Derives `cabinet::Variants` for a fieldless enum of image variants.
+///
+/// ```ignore
+/// #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, cabinet::Variants)]
+/// pub enum Variant {
+///     #[variant(cover(320, 320), format = Webp)]
+///     Thumb,
+///     #[variant(contain(1200, 1200), format = Webp, quality = 80)]
+///     Card,
+///     #[variant(width(1920), name = "full")]
+///     Large,
+/// }
+/// ```
+///
+/// Sizes: `cover(w, h)`, `contain(w, h)`, `fill(w, h)`, `width(w)`, `height(h)`. Options:
+/// `format = Webp | Jpeg | Png | Avif`, `quality = 1..=100`, `name = "…"` (default: the variant's
+/// name in snake case). A variant without `#[variant]` keeps the original's size and format.
+#[proc_macro_derive(Variants, attributes(variant))]
+pub fn derive_variants(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    variants(&input).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// Derives `cabinet::Folders` for a fieldless enum of fixed folders.
+///
+/// ```ignore
+/// #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, cabinet::Folders)]
+/// pub enum ContactFolder {
+///     #[folder("images", accepts = [Image], variants = [Variant::Thumb, Variant::Card])]
+///     Images,
+///     #[folder("documents", label = "Contracts & letters", accepts = [Pdf, Document], max_megabytes = 20)]
+///     Documents,
+///     #[folder("videos", accepts = [Video], sources = [Disk, YouTube])]
+///     Videos,
+///     #[folder("avatar", accepts = [Image], single)]
+///     Avatar,
+/// }
+/// ```
+///
+/// The first string is the folder's name in paths (default: the variant's name in snake case).
+/// `label` is the name the browser shows (default: the path name, capitalized). `accepts` lists
+/// `cabinet::Kind`s, `sources` lists types that implement `cabinet::sources::Source`, `variants`
+/// lists values of the app's `Variants` enum, `max_megabytes` limits files, and `single` keeps one
+/// entry at most.
+#[proc_macro_derive(Folders, attributes(folder))]
+pub fn derive_folders(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    folders(&input).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// One item in `#[variant(..)]` or `#[folder(..)]`.
+enum Item {
+    Literal(LitStr),
+    Call(Ident, Punctuated<Expr, Token![,]>),
+    Assign(Ident, Expr),
+    Flag(Ident),
+}
+
+impl Parse for Item {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        if input.peek(LitStr) {
+            return Ok(Self::Literal(input.parse()?));
+        }
+        let name: Ident = input.parse()?;
+        if input.peek(syn::token::Paren) {
+            let content;
+            syn::parenthesized!(content in input);
+            return Ok(Self::Call(name, content.parse_terminated(Expr::parse, Token![,])?));
+        }
+        if input.peek(Token![=]) {
+            input.parse::<Token![=]>()?;
+            return Ok(Self::Assign(name, input.parse()?));
+        }
+        Ok(Self::Flag(name))
+    }
+}
+
+fn items(attrs: &[syn::Attribute], name: &str) -> syn::Result<Vec<Item>> {
+    let mut items = Vec::new();
+    for attr in attrs.iter().filter(|attr| attr.path().is_ident(name)) {
+        let parsed = attr.parse_args_with(Punctuated::<Item, Token![,]>::parse_terminated)?;
+        items.extend(parsed);
+    }
+    Ok(items)
+}
+
+fn unit_variants(input: &DeriveInput, derive: &str) -> syn::Result<Vec<syn::Variant>> {
+    let Data::Enum(data) = &input.data else {
+        return Err(syn::Error::new(
+            Span::call_site(),
+            format!("`{derive}` needs a fieldless enum"),
+        ));
+    };
+    for variant in &data.variants {
+        if !matches!(variant.fields, Fields::Unit) {
+            return Err(syn::Error::new(
+                variant.span(),
+                format!("`{derive}` needs variants without fields"),
+            ));
+        }
+    }
+    Ok(data.variants.iter().cloned().collect())
+}
+
+fn variants(input: &DeriveInput) -> syn::Result<TokenStream2> {
+    let ident = &input.ident;
+    let (impl_generics, type_generics, where_clause) = input.generics.split_for_impl();
+    let variants = unit_variants(input, "Variants")?;
+    let mut idents = Vec::new();
+    let mut names = Vec::new();
+    let mut specs = Vec::new();
+    for variant in &variants {
+        let mut name = LitStr::new(&snake_case(&variant.ident.to_string()), variant.ident.span());
+        let mut size: Option<TokenStream2> = None;
+        let mut options = Vec::new();
+        for item in items(&variant.attrs, "variant")? {
+            match item {
+                Item::Call(call, args) => {
+                    let args: Vec<&Expr> = args.iter().collect();
+                    let call_name = call.to_string();
+                    let expected = match call_name.as_str() {
+                        "cover" | "contain" | "fill" => 2,
+                        "width" | "height" => 1,
+                        _ => {
+                            return Err(syn::Error::new(
+                                call.span(),
+                                "expected `cover(w, h)`, `contain(w, h)`, `fill(w, h)`, `width(w)`, or `height(h)`",
+                            ));
+                        }
+                    };
+                    if args.len() != expected {
+                        return Err(syn::Error::new(
+                            call.span(),
+                            format!("`{call_name}` takes {expected} sizes"),
+                        ));
+                    }
+                    if size.is_some() {
+                        return Err(syn::Error::new(call.span(), "a variant has one size"));
+                    }
+                    size = Some(quote_spanned!(call.span()=> ::cabinet::Spec::#call(#(#args),*)));
+                }
+                Item::Assign(key, value) => match key.to_string().as_str() {
+                    "format" => {
+                        let format = expect_ident(&value, "a format: `Webp`, `Jpeg`, `Png`, or `Avif`")?;
+                        if !["Webp", "Jpeg", "Png", "Avif"].contains(&format.to_string().as_str()) {
+                            return Err(syn::Error::new(
+                                format.span(),
+                                "expected `Webp`, `Jpeg`, `Png`, or `Avif`",
+                            ));
+                        }
+                        options.push(quote!(.format(::cabinet::Format::#format)));
+                    }
+                    "quality" => options.push(quote!(.quality(#value))),
+                    "name" => name = expect_str(&value, "a name in quotes")?,
+                    _ => return Err(syn::Error::new(key.span(), "expected `format`, `quality`, or `name`")),
+                },
+                Item::Literal(literal) => return Err(syn::Error::new(literal.span(), "use `name = \"…\"`")),
+                Item::Flag(flag) => return Err(syn::Error::new(flag.span(), "expected a size or an option")),
+            }
+        }
+        let size = size.unwrap_or_else(|| quote!(::cabinet::Spec::original()));
+        idents.push(&variant.ident);
+        names.push(name);
+        specs.push(quote!(#size #(#options)*));
+    }
+    check_unique(&names)?;
+    Ok(quote! {
+        #[automatically_derived]
+        impl #impl_generics ::cabinet::Variants for #ident #type_generics #where_clause {
+            fn all() -> &'static [Self] {
+                &[#(Self::#idents),*]
+            }
+
+            fn name(self) -> &'static str {
+                match self {
+                    #(Self::#idents => #names,)*
+                }
+            }
+
+            fn spec(self) -> ::cabinet::Spec {
+                match self {
+                    #(Self::#idents => #specs,)*
+                }
+            }
+        }
+    })
+}
+
+fn folders(input: &DeriveInput) -> syn::Result<TokenStream2> {
+    let ident = &input.ident;
+    let (impl_generics, type_generics, where_clause) = input.generics.split_for_impl();
+    let variants = unit_variants(input, "Folders")?;
+    let mut idents = Vec::new();
+    let mut segments = Vec::new();
+    let mut labels = Vec::new();
+    let mut rules = Vec::new();
+    for variant in &variants {
+        let mut segment = LitStr::new(&snake_case(&variant.ident.to_string()), variant.ident.span());
+        let mut label: Option<LitStr> = None;
+        let mut parts = Vec::new();
+        for item in items(&variant.attrs, "folder")? {
+            match item {
+                Item::Literal(literal) => segment = literal,
+                Item::Assign(key, value) => match key.to_string().as_str() {
+                    "label" => label = Some(expect_str(&value, "a label in quotes")?),
+                    "accepts" => {
+                        for kind in list(&value) {
+                            let kind = expect_ident(kind, "a kind, such as `Image`")?;
+                            parts.push(quote!(.accepts([::cabinet::Kind::#kind])));
+                        }
+                    }
+                    "sources" => {
+                        for source in list(&value) {
+                            parts.push(quote_spanned!(source.span()=> .source::<#source>()));
+                        }
+                    }
+                    "variants" => {
+                        for variant in list(&value) {
+                            parts.push(quote_spanned!(variant.span()=> .variant(#variant)));
+                        }
+                    }
+                    "max_megabytes" => parts.push(quote!(.max_megabytes(#value))),
+                    _ => {
+                        return Err(syn::Error::new(
+                            key.span(),
+                            "expected `label`, `accepts`, `sources`, `variants`, or `max_megabytes`",
+                        ));
+                    }
+                },
+                Item::Flag(flag) if flag == "single" => parts.push(quote!(.single())),
+                Item::Flag(flag) => return Err(syn::Error::new(flag.span(), "expected `single`")),
+                Item::Call(call, _) => return Err(syn::Error::new(call.span(), "expected `key = value`")),
+            }
+        }
+        if segment.value().is_empty() || segment.value().contains(['/', '\\']) || segment.value() == ".." {
+            return Err(syn::Error::new(
+                segment.span(),
+                "a folder name is one segment, without slashes",
+            ));
+        }
+        let label = label.unwrap_or_else(|| LitStr::new(&title_case(&segment.value()), segment.span()));
+        idents.push(&variant.ident);
+        segments.push(segment);
+        labels.push(label);
+        rules.push(quote!(::cabinet::Rules::new() #(#parts)*));
+    }
+    check_unique(&segments)?;
+    Ok(quote! {
+        #[automatically_derived]
+        impl #impl_generics ::cabinet::Folders for #ident #type_generics #where_clause {
+            fn all() -> &'static [Self] {
+                &[#(Self::#idents),*]
+            }
+
+            fn segment(self) -> &'static str {
+                match self {
+                    #(Self::#idents => #segments,)*
+                }
+            }
+
+            fn label(self) -> &'static str {
+                match self {
+                    #(Self::#idents => #labels,)*
+                }
+            }
+
+            fn rules(self) -> ::cabinet::Rules {
+                match self {
+                    #(Self::#idents => #rules,)*
+                }
+            }
+        }
+    })
+}
+
+fn list(value: &Expr) -> Vec<&Expr> {
+    match value {
+        Expr::Array(array) => array.elems.iter().collect(),
+        other => vec![other],
+    }
+}
+
+fn expect_ident<'a>(value: &'a Expr, what: &str) -> syn::Result<&'a Ident> {
+    match value {
+        Expr::Path(path) if path.path.get_ident().is_some() => {
+            Ok(path.path.get_ident().unwrap_or_else(|| unreachable!()))
+        }
+        other => Err(syn::Error::new(other.span(), format!("expected {what}"))),
+    }
+}
+
+fn expect_str(value: &Expr, what: &str) -> syn::Result<LitStr> {
+    match value {
+        Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(literal),
+            ..
+        }) => Ok(literal.clone()),
+        other => Err(syn::Error::new(other.span(), format!("expected {what}"))),
+    }
+}
+
+fn check_unique(names: &[LitStr]) -> syn::Result<()> {
+    for (index, name) in names.iter().enumerate() {
+        if names[..index].iter().any(|earlier| earlier.value() == name.value()) {
+            return Err(syn::Error::new(
+                name.span(),
+                format!("two variants are named `{}`", name.value()),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn snake_case(name: &str) -> String {
+    let mut out = String::new();
+    for (index, c) in name.chars().enumerate() {
+        if c.is_uppercase() {
+            if index > 0 {
+                out.push('_');
+            }
+            out.extend(c.to_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn title_case(segment: &str) -> String {
+    let words = segment.replace(['-', '_'], " ");
+    let mut chars = words.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}

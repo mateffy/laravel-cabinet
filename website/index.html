@@ -4,23 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>laravel-cabinet · Files and folders for Laravel</title>
-<meta name="description" content="Files and folders for Laravel apps, in PHP and in Rust. Each model gets folders with rules. Models refer to files. Files can come from SharePoint, Dropbox or Google Drive. React components show it all.">
-<meta property="og:title" content="laravel-cabinet · Files and folders for Laravel">
-<meta property="og:description" content="Each model gets folders with rules. Models refer to files. Files can come from your customers' storage. In PHP and in Rust, with React components.">
+<title>laravel-cabinet · Folders and files for Laravel</title>
+<meta name="description" content="Give each model its own folders. Declare the rules, add files, videos and links, refer to entries from your models, and show the files with React components. In PHP and in Rust.">
+<meta property="og:title" content="laravel-cabinet · Folders and files for Laravel">
+<meta property="og:description" content="Folders for each model, with rules. Files from a disk, a link, a video, a model or the storage of your customer. In PHP and in Rust, with React components.">
 <meta property="og:image" content="https://laravel-cabinet.mateffy.org/assets/banner.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1.5' y='1.5' width='29' height='29' fill='%23b8a6ff' stroke='black' stroke-width='3'/><path d='M1.5 16h29' stroke='black' stroke-width='3'/><rect x='12' y='7' width='8' height='3.5' fill='black'/><rect x='12' y='21.5' width='8' height='3.5' fill='black'/></svg>">
 <link rel="stylesheet" href="/assets/fonts.css">
 <link rel="stylesheet" href="/assets/site.css">
-<link rel="stylesheet" href="/assets/deck.css">
 <script>
 document.documentElement.classList.add('js');
 try { const lang = localStorage.getItem('cabinet-lang'); if (lang === 'rust' || lang === 'php') document.documentElement.dataset.lang = lang; } catch {}
 </script>
 </head>
 <body>
-<div class="progress" data-progress></div>
 
 <header class="wrap top">
   <nav aria-label="Main">
@@ -29,8 +27,9 @@ try { const lang = localStorage.getItem('cabinet-lang'); if (lang === 'rust' || 
       <p class="brand-note">Third-party package, not an official Laravel product.</p>
     </div>
     <div class="nav-links">
-      <a class="opt" href="#build">Features</a>
-      <a class="opt" href="#code">Code</a>
+      <a class="opt" href="#folders">Folders</a>
+      <a class="opt" href="#sources">Sources</a>
+      <a href="#code">Code</a>
       <a href="#setup">Setup</a>
       <a href="/reference/">Reference</a>
       <a href="https://github.com/mateffy/laravel-cabinet">GitHub</a>
@@ -40,18 +39,18 @@ try { const lang = localStorage.getItem('cabinet-lang'); if (lang === 'rust' || 
 
 <main>
 
-<!-- ============================== cover ============================== -->
-<section class="wrap cover" data-slide data-label="Files and folders for Laravel">
+<!-- ============================== hero ============================== -->
+<section class="wrap hero">
   <div>
     <div class="kicker">
-      <span class="tag" style="background:var(--violet)">Laravel 12 and 13</span>
+      <span class="tag" style="background:var(--yellow)">Laravel 12 and 13</span>
       <span class="tag" style="background:var(--blue)">Laravel Rust 0.2</span>
       <span class="tag">React 19</span>
     </div>
-    <h1>Files and folders for your <mark>Laravel</mark> app</h1>
-    <p class="lead">Give each customer, project or order its own folders. Your users add files, videos and links. You decide what each folder accepts and who can see it.</p>
-    <div class="ctas">
-      <a class="btn violet" href="#build">Start the tour →</a>
+    <h1>Folders and files for your <mark>Laravel</mark> app</h1>
+    <p class="lead">Give each customer, project or order its own folders. Your users add files, videos and links. The files can come from your disk, from a link, or from the storage of your customer. You decide what each folder accepts and who can see it.</p>
+    <div class="actions">
+      <a class="btn violet" href="#setup">Add it to your app →</a>
       <a class="btn" href="/demo/">Open the demo <span class="k">8 MB</span></a>
     </div>
     <div class="choose">
@@ -61,144 +60,194 @@ try { const lang = localStorage.getItem('cabinet-lang'); if (lang === 'rust' || 
         <button type="button" data-set-lang="rust" aria-pressed="false">Rust</button>
       </div>
     </div>
-    <p class="keys"><kbd>→</kbd> next slide <kbd>←</kbd> back · or scroll</p>
+    <p class="hero-note">Both packages use the same tables, the same disk layout and the same HTTP API. <a href="#flexibility">Why that matters</a>.</p>
   </div>
-  <figure class="drawer" data-drawer aria-label="A drawer with the folders Photos, Documents, Videos and Logo of Acme Corp. Files drop into the folders. A new logo replaces the old one.">
+  <figure class="drawer" aria-label="A drawer with the folders Photos, Documents, Videos and Logo of Acme Corp, with contacts/1 on the plate.">
     <div class="dfolder" style="--c:var(--yellow);--x:0%"><span class="tab">Photos</span></div>
     <div class="dfolder" style="--c:var(--pink);--x:24%"><span class="tab">Documents</span></div>
     <div class="dfolder" style="--c:var(--blue);--x:50%"><span class="tab">Videos</span></div>
-    <div class="dfolder" style="--c:var(--green);--x:72%"><span class="tab">Logo</span><div class="paper in" style="--x:72%">logo-2019.png<small>the logo</small></div></div>
+    <div class="dfolder" style="--c:var(--green);--x:72%"><span class="tab">Logo</span><div class="paper" style="--x:72%">logo-2019.png<small>the logo</small></div></div>
     <div class="face"><span class="plate">Acme Corp<small>contacts/1</small></span><span class="handle"></span></div>
   </figure>
 </section>
 
-<!-- ============================== part 1 ============================== -->
-<div data-part="Part 1 · What you can build">
-<section class="wrap part" id="build" data-slide data-label="What do you want to build?">
-  <span class="part-no reveal-up">Part 1 of 3</span>
-  <h2 class="reveal-up" style="--i:1">What do you want to build?</h2>
-  <p class="lead reveal-up" style="--i:2">Apps with customers, projects or orders often need files. Here are eight features that apps ask for. Cabinet gives you all of them.</p>
-  <ol class="agenda">
-    <li class="reveal-up" style="--i:3"><a href="#b-gallery" style="--no:'1.1'">A gallery for each customer</a></li>
-    <li class="reveal-up" style="--i:4"><a href="#b-limits" style="--no:'1.2'">Folders with limits</a></li>
-    <li class="reveal-up" style="--i:5"><a href="#b-logo" style="--no:'1.3'">One logo, always current</a></li>
-    <li class="reveal-up" style="--i:6"><a href="#b-videos" style="--no:'1.4'">Videos and links</a></li>
-    <li class="reveal-up" style="--i:7"><a href="#b-folders" style="--no:'1.5'">Folders that users make</a></li>
-    <li class="reveal-up" style="--i:8"><a href="#b-form" style="--no:'1.6'">Files in your forms</a></li>
-    <li class="reveal-up" style="--i:9"><a href="#b-portal" style="--no:'1.7'">A portal for customers</a></li>
-    <li class="reveal-up" style="--i:10"><a href="#b-sizes" style="--no:'1.8'">Images in each size</a></li>
-  </ol>
+<!-- ============================== folders ============================== -->
+<section class="wrap section" id="folders">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">01 · Folders and files</span>
+      <h2>A folder for each customer, with folders inside it.</h2>
+    </div>
+    <div>
+      <p>A model gets one folder, such as <code>contacts/1</code>. You declare the folders inside it in code. Each folder has rules. The rules decide the kinds, the sources and the largest file.</p>
+      <p>Users add folders inside these folders. A new folder keeps the rules of its parent.</p>
+    </div>
+  </div>
+  <div class="split">
+    <div>
+      <div class="folder-tree">
+        <p class="base">contacts/1 <small>Acme Corp</small></p>
+        <ul>
+          <li style="--c:var(--yellow)"><b>Photos</b><code>contacts/1/photos</code><span>Images only</span></li>
+          <li style="--c:var(--pink)"><b>Documents</b><code>contacts/1/documents</code><span>PDFs and documents, up to 10 MB</span></li>
+          <li style="--c:var(--blue)"><b>Videos</b><code>contacts/1/videos</code><span>Videos from an upload, YouTube or Vimeo</span></li>
+          <li style="--c:var(--green)"><b>Logo</b><code>contacts/1/logo</code><span>Images, one file</span></li>
+        </ul>
+      </div>
+      <p>A new contact has the folders at once. You write no code to make them.</p>
+      <p>The browser and the HTTP API use the same rules. A file that does not fit gets a 422 and the reason:</p>
+      <div class="callout"><b>this folder accepts files of up to 10.0 MB, and this file has 14.2 MB</b></div>
+    </div>
+    <figure class="shot">
+      <img src="/assets/shots/file-browser.jpg" width="1800" height="1204" alt="The FileBrowser component: the folder Photos of Acme Corp, with the buttons New folder, Upload and Add link, the hint Images only, a folder Site visit 2026 and three photos." loading="lazy">
+      <figcaption>The <code>FileBrowser</code> component shows <code>contacts/1/photos</code>. It uses the rules of that folder. Here the hint is <code>Images only</code>.</figcaption>
+    </figure>
+  </div>
 </section>
 
-<section class="wrap scrolly" data-scrolly="build" aria-label="Eight features, each with a short scene">
-  <div class="steps">
-    <article class="step" id="b-gallery" data-step="gallery" data-slide data-label="1.1 A gallery for each customer">
-      <div class="step-card"><span class="step-no">1.1</span><h3>A photo gallery for each customer</h3>
-        <p>Each customer has a Photos folder. Your users drop images on it. The page shows them as a gallery.</p>
-        <p>A new customer has the folder at once. You write no code to make it.</p></div>
-    </article>
-    <article class="step" id="b-limits" data-step="limits" data-slide data-label="1.2 Folders with limits">
-      <div class="step-card"><span class="step-no">1.2</span><h3>Folders that accept only some files</h3>
-        <p>Documents accepts PDFs and documents of up to 10 MB. The browser shows these limits above the files.</p>
-        <p>When a file does not fit, the user gets the reason.</p></div>
-    </article>
-    <article class="step" id="b-logo" data-step="logo" data-slide data-label="1.3 One logo, always current">
-      <div class="step-card"><span class="step-no">1.3</span><h3>A logo with one place</h3>
-        <p>The Logo folder holds one image. A new logo replaces the old one.</p>
-        <p>Other pages of your app show the current logo.</p></div>
-    </article>
-    <article class="step" id="b-videos" data-step="videos" data-slide data-label="1.4 Videos and links">
-      <div class="step-card"><span class="step-no">1.4</span><h3>Videos and links, not only files</h3>
-        <p>Users paste a YouTube or a Vimeo link. The folder shows the video with its title and a player.</p>
-        <p>Links to other apps, such as Spotify, are possible too.</p></div>
-    </article>
-    <article class="step" id="b-folders" data-step="folders" data-slide data-label="1.5 Folders that users make">
-      <div class="step-card"><span class="step-no">1.5</span><h3>Folders that your users make</h3>
-        <p>Users make subfolders, for example one for each site visit, and move files into them.</p>
-        <p>A subfolder accepts the same files as its parent.</p></div>
-    </article>
-    <article class="step" id="b-form" data-step="form" data-slide data-label="1.6 Files in your forms">
-      <div class="step-card"><span class="step-no">1.6</span><h3>Files in your forms</h3>
-        <p>An offer needs files. The user picks them from the files of the customer, in a dialog.</p>
-        <p>The offer refers to the files. The files stay in the folders of the customer.</p></div>
-    </article>
-    <article class="step" id="b-portal" data-step="portal" data-slide data-label="1.7 A portal for customers">
-      <div class="step-card"><span class="step-no">1.7</span><h3>A portal for your customers</h3>
-        <p>Your staff sees the files of all customers. A customer logs in and sees only their own folder.</p>
-        <p>One function of yours decides who can view, add or delete.</p></div>
-    </article>
-    <article class="step" id="b-sizes" data-step="sizes" data-slide data-label="1.8 Images in each size">
-      <div class="step-card"><span class="step-no">1.8</span><h3>Images in the correct size</h3>
-        <p>A list needs small images. A detail page needs a large one. Cabinet makes each size from the original.</p>
-        <p>It never makes an image larger than the original.</p></div>
-    </article>
+<!-- ============================== sources ============================== -->
+<section class="wrap section" id="sources">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">02 · Sources</span>
+      <h2>A folder holds more than uploads.</h2>
+    </div>
+    <div>
+      <p>An entry can be a file on your disk, a link, a video on YouTube or Vimeo, a model of your app, or a file in the storage of your customer. Cabinet uses the same API for each of them.</p>
+    </div>
   </div>
-  <div class="stage-col">
-    <div class="stage">
-      <div class="screen"><div class="screen-bar"><span></span><span></span><span></span><b data-url>crm.test</b></div>
-        <div class="screen-body"></div><p class="caption" aria-live="polite"></p><button type="button" class="replay">↻ Play again</button></div>
+  <div class="sources">
+    <div class="source">
+      <span class="tag" style="background:var(--yellow)">Stored by cabinet</span>
+      <h3>Uploads</h3>
+      <p>Cabinet stores the file on a disk of your app: local, S3 or another disk. Each upload has its own copy.</p>
+      <div class="chips"><span>disk</span></div>
+    </div>
+    <div class="source">
+      <span class="tag" style="background:var(--blue)">Only an ID</span>
+      <h3>Links and videos</h3>
+      <p>A user pastes a URL. Cabinet stores the ID and the title. The browser shows a link, or the player of YouTube or Vimeo.</p>
+      <div class="chips"><span>link</span><span>youtube</span><span>vimeo</span></div>
+    </div>
+    <div class="source">
+      <span class="tag" style="background:var(--blue)">Only an ID</span>
+      <h3>Models</h3>
+      <p>A model of your app can be an entry in a folder, next to its files. The entry stores the title and the URL of the model.</p>
+      <div class="chips"><span>record</span></div>
+    </div>
+    <div class="source">
+      <span class="tag" style="background:var(--green)">Connected</span>
+      <h3>The storage of your customers</h3>
+      <p>Your customers connect SharePoint, OneDrive, Teams, Dropbox, Google Drive, SFTP, FTP, WebDAV or S3. Their files show as a folder.</p>
+      <div class="chips"><span>SharePoint</span><span>OneDrive</span><span>Teams</span><span>Dropbox</span><span>Google Drive</span><span>SFTP</span><span>FTP</span><span>WebDAV</span><span>S3</span></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div><b>Browse</b><p>The folder lists the remote files live. Nothing is stored yet.</p><small>connections/marketing</small></div>
+    <div><b>Pick</b><p>A user picks a file for a cover, or drags it into a folder.</p><small>one entry for each remote file</small></div>
+    <div><b>Copy</b><p>A queued job copies the file and makes the image sizes.</p><small>pending → ready</small></div>
+    <div><b>Keep up to date</b><p>When the file changes, cabinet copies it again. When it is deleted, you choose: keep, detach or delete.</p><small>cabinet:sync</small></div>
+  </div>
+  <div class="callout"><b>Pages never wait for the remote system.</b> Cabinet serves the copy from your disk. The first copy comes from a queued job.</div>
+
+  <p class="after">Register the connectors in <code>config/cabinet.php</code>, or with <code>Cabinet::connector()</code>. The browser has a panel to connect the accounts of your customers.</p>
+  <div class="pair">
+    <div>
+      <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>config/cabinet.php</b><em>PHP</em></div>
+<pre><span class="s">'connectors'</span> =&gt; [
+    Cabinet\Connectors\Graph::<span class="k">class</span>,
+    Cabinet\Connectors\Dropbox::<span class="k">class</span>,
+    Cabinet\Connectors\Google::<span class="k">class</span>,
+    Cabinet\Connectors\Files\Sftp::<span class="k">class</span>,
+],</pre></div>
+      <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/app.rs</b><em>Rust</em></div>
+<pre><span class="k">use</span> cabinet::connectors::{Dropbox, Google, Graph, Sftp};
+
+CabinetServiceProvider::<span class="f">new</span>()
+    .<span class="f">connector</span>(Graph::<span class="f">new</span>())
+    .<span class="f">connector</span>(Dropbox::<span class="f">new</span>())
+    .<span class="f">connector</span>(Google::<span class="f">new</span>())
+    .<span class="f">connector</span>(Sftp::<span class="f">new</span>())</pre></div>
+    </div>
+    <div>
+      <div class="window"><div class="window-bar tsx"><span></span><span></span><span></span><b>resources/js/pages/settings.tsx</b><em>React</em></div>
+<pre>&lt;<span class="n">ConnectionsPanel</span> mountParent=<span class="s">"connections"</span> /&gt;</pre></div>
+      <p class="note">The panel connects an account. A connection named Marketing gets the folder <code>connections/marketing</code>.</p>
     </div>
   </div>
 </section>
-</div>
 
-<!-- ============================== part 2 ============================== -->
-<div data-part="Part 2 · The code">
-<section class="wrap part" id="code" data-slide data-label="How much code is that?">
-  <span class="part-no reveal-up">Part 2 of 3</span>
-  <h2 class="reveal-up" style="--i:1">How much code is that?</h2>
-  <p class="lead reveal-up" style="--i:2">Not much. Here is the code for part 1, in order. Choose the language of your app.</p>
-  <div class="choose reveal-up" style="--i:3">
-    <div class="lang" role="group" aria-label="Language of the code examples">
-      <button type="button" data-set-lang="php" aria-pressed="true">PHP</button>
-      <button type="button" data-set-lang="rust" aria-pressed="false">Rust</button>
+<!-- ============================== code ============================== -->
+<section class="wrap section" id="code">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">03 · The code</span>
+      <h2>The code you write.</h2>
     </div>
-    <span>Both packages use the same tables. You can change the language later and keep your data.</span>
+    <div>
+      <p>Four small declarations. The first two give the model its folders. The other two add files to your models and give the image sizes.</p>
+      <div class="lang" role="group" aria-label="Language of the code examples">
+        <button type="button" data-set-lang="php" aria-pressed="true">PHP</button>
+        <button type="button" data-set-lang="rust" aria-pressed="false">Rust</button>
+      </div>
+    </div>
   </div>
-</section>
 
-<section class="wrap scrolly code" data-scrolly="code" aria-label="The code for each feature, with what it gives">
-  <div class="steps">
-    <article class="step" data-step="folders" data-slide data-label="2.1 Declare the folders">
-      <div class="step-card"><span class="step-no">2.1</span><h3>Declare the folders</h3>
-        <p>One enum. Each case is a folder that every contact has. The attributes give its rules.</p>
-        <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/models/contact.rs</b><em>Rust</em></div>
-<pre><span class="k">use</span> cabinet::sources::{Disk, Vimeo, YouTube};
-
-<span class="c">#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::Folders)]</span>
-<span class="k">pub enum</span> <span class="n">ContactFolder</span> {
-<span class="ln" data-hl="photos">    <span class="c">#[folder("photos", accepts = [Image])]</span></span>
-<span class="ln" data-hl="photos">    Photos,</span>
-<span class="ln" data-hl="documents">    <span class="c">#[folder("documents", accepts = [Pdf, Document], max_megabytes = 10)]</span></span>
-<span class="ln" data-hl="documents">    Documents,</span>
-<span class="ln" data-hl="videos">    <span class="c">#[folder("videos", accepts = [Video], sources = [Disk, YouTube, Vimeo])]</span></span>
-<span class="ln" data-hl="videos">    Videos,</span>
-<span class="ln" data-hl="logo">    <span class="c">#[folder("logo", accepts = [Image], single)]</span></span>
-<span class="ln" data-hl="logo">    Logo,</span>
-}</pre></div>
-        <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Files/ContactFolder.php</b><em>PHP</em></div>
+  <article class="code-item">
+    <h3>The folders</h3>
+    <p>Each case is a folder that every contact has. The attribute gives its rules. The PHP and Rust versions declare the same four folders.</p>
+    <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Files/ContactFolder.php</b><em>PHP</em></div>
 <pre><span class="k">use</span> Cabinet\Attributes\Folder;
 <span class="k">use</span> Cabinet\Kind;
 
 <span class="k">enum</span> <span class="n">ContactFolder</span>: <span class="n">string</span> <span class="k">implements</span> \Cabinet\Folders
 {
-<span class="ln" data-hl="photos">    <span class="c">#[Folder(accepts: [Kind::Image])]</span></span>
-<span class="ln" data-hl="photos">    <span class="k">case</span> Photos = <span class="s">'photos'</span>;</span>
-<span class="ln" data-hl="documents">    <span class="c">#[Folder(accepts: [Kind::Pdf, Kind::Document], max_megabytes: 10)]</span></span>
-<span class="ln" data-hl="documents">    <span class="k">case</span> Documents = <span class="s">'documents'</span>;</span>
-<span class="ln" data-hl="videos">    <span class="c">#[Folder(accepts: [Kind::Video], sources: ['disk', 'youtube', 'vimeo'])]</span></span>
-<span class="ln" data-hl="videos">    <span class="k">case</span> Videos = <span class="s">'videos'</span>;</span>
-<span class="ln" data-hl="logo">    <span class="c">#[Folder(accepts: [Kind::Image], single: true)]</span></span>
-<span class="ln" data-hl="logo">    <span class="k">case</span> Logo = <span class="s">'logo'</span>;</span>
+    <span class="c">#[Folder(accepts: [Kind::Image])]</span>
+    <span class="k">case</span> Photos = <span class="s">'photos'</span>;
+    <span class="c">#[Folder(accepts: [Kind::Pdf, Kind::Document], max_megabytes: 10)]</span>
+    <span class="k">case</span> Documents = <span class="s">'documents'</span>;
+    <span class="c">#[Folder(accepts: [Kind::Video], sources: ['disk', 'youtube', 'vimeo'])]</span>
+    <span class="k">case</span> Videos = <span class="s">'videos'</span>;
+    <span class="c">#[Folder(accepts: [Kind::Image], single: true)]</span>
+    <span class="k">case</span> Logo = <span class="s">'logo'</span>;
 }</pre></div>
-        <div class="builds">Gives <a href="#b-gallery">1.1</a><a href="#b-limits">1.2</a><a href="#b-logo">1.3</a><a href="#b-videos">1.4</a><a href="#b-folders">1.5</a></div>
-      </div>
-    </article>
+    <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/models/contact.rs</b><em>Rust</em></div>
+<pre><span class="k">use</span> cabinet::sources::{Disk, Vimeo, YouTube};
 
-    <article class="step" data-step="model" data-slide data-label="2.2 Give the model its folders">
-      <div class="step-card"><span class="step-no">2.2</span><h3>Give each contact its folders</h3>
-        <p>Each contact gets the folder <code>contacts/{id}</code> with the four folders in it. A new contact has them at once.</p>
-        <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/models/contact.rs</b><em>Rust</em></div>
+<span class="c">#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::Folders)]</span>
+<span class="k">pub enum</span> <span class="n">ContactFolder</span> {
+    <span class="c">#[folder("photos", accepts = [Image])]</span>
+    Photos,
+    <span class="c">#[folder("documents", accepts = [Pdf, Document], max_megabytes = 10)]</span>
+    Documents,
+    <span class="c">#[folder("videos", accepts = [Video], sources = [Disk, YouTube, Vimeo])]</span>
+    Videos,
+    <span class="c">#[folder("logo", accepts = [Image], single)]</span>
+    Logo,
+}</pre></div>
+  </article>
+
+  <article class="code-item">
+    <h3>The model</h3>
+    <p>The model gets the folder <code>contacts/{id}</code>. A new contact has the four folders at once. The label is the name that the browser shows.</p>
+    <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Models/Contact.php</b><em>PHP</em></div>
+<pre><span class="k">use</span> Cabinet\HasFolder;
+<span class="k">use</span> Cabinet\InteractsWithFolder;
+
+<span class="k">class</span> <span class="n">Contact</span> <span class="k">extends</span> Model <span class="k">implements</span> HasFolder
+{
+    <span class="k">use</span> InteractsWithFolder;
+
+    <span class="k">public const</span> BASE = <span class="s">'contacts'</span>;
+    <span class="k">public const</span> FOLDERS = ContactFolder::<span class="k">class</span>;
+
+    <span class="k">public function</span> <span class="f">folderLabel</span>(): <span class="n">string</span>
+    {
+        <span class="k">return</span> $this-&gt;name;
+    }
+}</pre></div>
+    <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/models/contact.rs</b><em>Rust</em></div>
 <pre><span class="k">impl</span> cabinet::<span class="n">HasFolder</span> <span class="k">for</span> <span class="n">Contact</span> {
     <span class="k">type</span> Folders = ContactFolder;
     <span class="k">const</span> BASE: &amp;<span class="k">'static</span> str = <span class="s">"contacts"</span>;
@@ -218,46 +267,42 @@ try { const lang = localStorage.getItem('cabinet-lang'); if (lang === 'rust' || 
         }
     }
 }</pre></div>
-        <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Models/Contact.php</b><em>PHP</em></div>
-<pre><span class="k">use</span> Cabinet\HasFolder;
-<span class="k">use</span> Cabinet\InteractsWithFolder;
+  </article>
 
-<span class="k">class</span> <span class="n">Contact</span> <span class="k">extends</span> Model <span class="k">implements</span> HasFolder
+  <article class="code-item">
+    <h3>Files a model uses</h3>
+    <p>A listing has a cover and a gallery. It refers to entries. The entries stay in their folder, and each entry knows where it is used. In a form, <code>FileInput</code> gives you the IDs for <code>sync()</code>.</p>
+    <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Files/ListingRef.php</b><em>PHP</em></div>
+<pre><span class="k">use</span> Cabinet\Attributes\Reference;
+<span class="k">use</span> Cabinet\Kind;
+
+<span class="k">enum</span> <span class="n">ListingRef</span>: <span class="n">string</span> <span class="k">implements</span> \Cabinet\References
 {
-    <span class="k">use</span> InteractsWithFolder;
-
-    <span class="k">public const</span> BASE = <span class="s">'contacts'</span>;
-    <span class="k">public const</span> FOLDERS = ContactFolder::<span class="k">class</span>;
-
-    <span class="k">public function</span> <span class="f">folderLabel</span>(): <span class="n">string</span>
-    {
-        <span class="k">return</span> $this-&gt;name;
-    }
-}</pre></div>
-        <div class="builds">Gives <a href="#b-gallery">1.1</a></div>
-      </div>
-    </article>
-
-    <article class="step" data-step="sizes" data-slide data-label="2.3 Declare the image sizes">
-      <div class="step-card"><span class="step-no">2.3</span><h3>Declare the image sizes</h3>
-        <p>A second enum gives the sizes. Each folder says which sizes its images get. Ask for a size by name.</p>
-        <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/models/contact.rs</b><em>Rust</em></div>
-<pre><span class="c">#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::Variants)]</span>
-<span class="k">pub enum</span> <span class="n">Variant</span> {
-    <span class="c">#[variant(cover(320, 320), format = Webp)]</span>
-    Thumb,
-    <span class="c">#[variant(contain(1280, 1280), format = Webp, quality = 80)]</span>
-    Large,
-    <span class="c">#[variant(width(1920), format = Webp)]</span>
-    Hero,
+    <span class="c">#[Reference(one: true, accepts: [Kind::Image])]</span>
+    <span class="k">case</span> Cover = <span class="s">'cover'</span>;
+    <span class="c">#[Reference(accepts: [Kind::Image], max: 20)]</span>
+    <span class="k">case</span> Gallery = <span class="s">'gallery'</span>;
 }
 
-<span class="c">// In ContactFolder, the sizes of the images in Photos:</span>
-<span class="c">#[folder("photos", accepts = [Image], variants = [Variant::Thumb, Variant::Large, Variant::Hero])]</span>
+$listing-&gt;<span class="f">references</span>(ListingRef::Cover)-&gt;<span class="f">attach</span>($entry);
+$listing-&gt;<span class="f">references</span>(ListingRef::Gallery)-&gt;<span class="f">sync</span>($request-&gt;<span class="f">input</span>(<span class="s">'gallery'</span>));</pre></div>
+    <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/models/listing.rs</b><em>Rust</em></div>
+<pre><span class="c">#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::References)]</span>
+<span class="k">pub enum</span> <span class="n">ListingRef</span> {
+    <span class="c">#[reference("cover", one, accepts = [Image])]</span>
+    Cover,
+    <span class="c">#[reference("gallery", accepts = [Image], max = 20)]</span>
+    Gallery,
+}
 
-<span class="c">// The URL of the logo, for any page:</span>
-<span class="k">let</span> logo = contact.<span class="f">files</span>(ContactFolder::Logo).<span class="f">first_url</span>(Variant::Thumb).<span class="k">await</span>?;</pre></div>
-        <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Files/Variant.php</b><em>PHP</em></div>
+listing.<span class="f">references</span>(ListingRef::Cover).<span class="f">attach</span>(&amp;entry).<span class="k">await</span>?;
+listing.<span class="f">references</span>(ListingRef::Gallery).<span class="f">sync</span>(&amp;input.gallery).<span class="k">await</span>?;</pre></div>
+  </article>
+
+  <article class="code-item">
+    <h3>The image sizes</h3>
+    <p>A second enum gives the sizes. A folder says which sizes its images get. Ask for a size by name. Cabinet makes the sizes in your app, or gives the URL of imgproxy or Cloudflare Images.</p>
+    <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Files/Variant.php</b><em>PHP</em></div>
 <pre><span class="k">use</span> Cabinet\Attributes\Variant <span class="k">as</span> Size;
 <span class="k">use</span> Cabinet\Format;
 
@@ -276,29 +321,65 @@ try { const lang = localStorage.getItem('cabinet-lang'); if (lang === 'rust' || 
 
 <span class="c">// The URL of the logo, for any page:</span>
 $logo = $contact-&gt;<span class="f">files</span>(ContactFolder::Logo)-&gt;<span class="f">firstUrl</span>(Variant::Thumb);</pre></div>
-        <div class="builds">Gives <a href="#b-logo">1.3</a><a href="#b-sizes">1.8</a></div>
-      </div>
-    </article>
+    <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/models/contact.rs</b><em>Rust</em></div>
+<pre><span class="c">#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::Variants)]</span>
+<span class="k">pub enum</span> <span class="n">Variant</span> {
+    <span class="c">#[variant(cover(320, 320), format = Webp)]</span>
+    Thumb,
+    <span class="c">#[variant(contain(1280, 1280), format = Webp, quality = 80)]</span>
+    Large,
+    <span class="c">#[variant(width(1920), format = Webp)]</span>
+    Hero,
+}
 
-    <article class="step" data-step="provider" data-slide data-label="2.4 Register cabinet">
-      <div class="step-card"><span class="step-no">2.4</span><h3>Register cabinet, with your access rules</h3>
-        <p>The last part decides who can do what. Staff can do everything. A customer can view the folder of their own contact.</p>
-        <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/app.rs</b><em>Rust</em></div>
-<pre>CabinetServiceProvider::<span class="f">new</span>()
-    .<span class="f">model</span>::&lt;Contact&gt;()
-    .<span class="f">variants</span>::&lt;Variant&gt;()
-    .<span class="f">source</span>(YouTube)
-    .<span class="f">source</span>(Vimeo)
-    .<span class="f">transformer</span>(Native::<span class="f">new</span>())
-    .<span class="f">authorize</span>(cabinet::<span class="f">authorize_with</span>(|user: Option&lt;User&gt;, action, target| <span class="k">async move</span> {
-        <span class="k">let</span> Some(user) = user <span class="k">else</span> { <span class="k">return</span> Ok(<span class="k">false</span>) };
-        <span class="k">if</span> user.is_staff {
-            <span class="k">return</span> Ok(<span class="k">true</span>);
-        }
-        <span class="k">let</span> own = FolderPath::<span class="f">root</span>().<span class="f">child</span>(<span class="s">"contacts"</span>).<span class="f">child</span>(user.contact_id);
-        Ok(action == Action::View &amp;&amp; target.folder.<span class="f">is_within</span>(&amp;own))
-    }))</pre></div>
-        <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Providers/AppServiceProvider.php</b><em>PHP</em></div>
+<span class="c">// In ContactFolder, the sizes of the images in Photos:</span>
+<span class="c">#[folder("photos", accepts = [Image], variants = [Variant::Thumb, Variant::Large, Variant::Hero])]</span>
+
+<span class="c">// The URL of the logo, for any page:</span>
+<span class="k">let</span> logo = contact.<span class="f">files</span>(ContactFolder::Logo).<span class="f">first_url</span>(Variant::Thumb).<span class="k">await</span>?;</pre></div>
+  </article>
+</section>
+
+<!-- ============================== use ============================== -->
+<section class="wrap section" id="setup">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">04 · Setup</span>
+      <h2>Add it to your app.</h2>
+    </div>
+    <div>
+      <p>Four steps. The declarations of section 03 go in step 2. The HTTP API is on by default.</p>
+    </div>
+  </div>
+
+  <div class="use-step">
+    <span class="step-n">1</span>
+    <div>
+      <h3>Install the package</h3>
+      <p>PHP 8.3 or later, Laravel 12 or 13. The PHP package needs the GD or Imagick extension for image sizes. For Rust, use Laravel Rust 0.2.</p>
+      <div class="window" data-lang="php"><div class="window-bar sh"><span></span><span></span><span></span><b>terminal</b><em>PHP</em></div>
+<pre>composer require <span class="v">mateffy/laravel-cabinet</span>
+php artisan migrate</pre></div>
+      <div class="window" data-lang="rust"><div class="window-bar sh"><span></span><span></span><span></span><b>terminal</b><em>Rust</em></div>
+<pre>cargo add <span class="v">laravel-cabinet</span> --features native
+laravel migrate</pre></div>
+    </div>
+  </div>
+
+  <div class="use-step">
+    <span class="step-n">2</span>
+    <div>
+      <h3>Declare the folders and the model</h3>
+      <p>Put the enum and the model of <a href="#code">section 03</a> in your app. The enum declares the folders. The model gets one folder from its key.</p>
+    </div>
+  </div>
+
+  <div class="use-step">
+    <span class="step-n">3</span>
+    <div>
+      <h3>Register the model and the access rules</h3>
+      <p>Register the enum, the model and the sources. Then register an authorizer. Without one, the app does not start. Staff can do everything. A customer can view the folder of their own contact.</p>
+      <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Providers/AppServiceProvider.php</b><em>PHP</em></div>
 <pre>Cabinet::<span class="f">model</span>(Contact::<span class="k">class</span>)
     -&gt;<span class="f">variants</span>(Variant::<span class="k">class</span>)
     -&gt;<span class="f">source</span>(<span class="k">new</span> YouTube)
@@ -314,14 +395,34 @@ Cabinet::<span class="f">authorize</span>(<span class="k">function</span> (?User
     <span class="k">return</span> $action === Action::View
         &amp;&amp; $target-&gt;folder-&gt;<span class="f">isWithin</span>(FolderPath::<span class="f">from</span>(<span class="s">"contacts/{$user-&gt;contact_id}"</span>));
 });</pre></div>
-        <div class="builds">Gives <a href="#b-videos">1.4</a><a href="#b-portal">1.7</a><a href="#b-sizes">1.8</a></div>
-      </div>
-    </article>
+      <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/app.rs</b><em>Rust</em></div>
+<pre>CabinetServiceProvider::<span class="f">new</span>()
+    .<span class="f">model</span>::&lt;Contact&gt;()
+    .<span class="f">variants</span>::&lt;Variant&gt;()
+    .<span class="f">source</span>(YouTube)
+    .<span class="f">source</span>(Vimeo)
+    .<span class="f">transformer</span>(Native::<span class="f">new</span>())
+    .<span class="f">authorize</span>(cabinet::<span class="f">authorize_with</span>(|user: Option&lt;User&gt;, action, target| <span class="k">async move</span> {
+        <span class="k">let</span> Some(user) = user <span class="k">else</span> { <span class="k">return</span> Ok(<span class="k">false</span>) };
+        <span class="k">if</span> user.is_staff {
+            <span class="k">return</span> Ok(<span class="k">true</span>);
+        }
+        <span class="k">let</span> own = FolderPath::<span class="f">root</span>().<span class="f">child</span>(<span class="s">"contacts"</span>).<span class="f">child</span>(user.contact_id);
+        Ok(action == Action::View &amp;&amp; target.folder.<span class="f">is_within</span>(&amp;own))
+    }))</pre></div>
+    </div>
+  </div>
 
-    <article class="step" data-step="browser" data-slide data-label="2.5 Show the file browser">
-      <div class="step-card"><span class="step-no">2.5</span><h3>Show the file browser</h3>
-        <p>One React component shows the folder of the contact. Users upload, add links, make folders and move files in it. The same component works with both packages.</p>
-        <div class="window"><div class="window-bar tsx"><span></span><span></span><span></span><b>resources/js/pages/contact.tsx</b><em>React</em></div>
+  <div class="use-step">
+    <span class="step-n">4</span>
+    <div>
+      <h3>Show the page</h3>
+      <p>The controller sends <code>folder</code>. The React page gives <code>folder</code> to <code>FileBrowser</code> as <code>root</code>. The component uses the HTTP API and the rules of the folder.</p>
+      <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Http/Controllers/ContactController.php</b><em>PHP</em></div>
+<pre><span class="k">return</span> Inertia::<span class="f">render</span>(<span class="s">'contact'</span>, [<span class="s">'folder'</span> =&gt; $contact-&gt;<span class="f">folder</span>()-&gt;<span class="f">path</span>()]);</pre></div>
+      <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/http/handlers/contacts.rs</b><em>Rust</em></div>
+<pre>inertia::<span class="f">render</span>(<span class="s">"contact"</span>, json!({ <span class="s">"folder"</span>: contact.<span class="f">folder</span>().<span class="f">path</span>() }))</pre></div>
+      <div class="window"><div class="window-bar tsx"><span></span><span></span><span></span><b>resources/js/pages/contact.tsx</b><em>React</em></div>
 <pre><span class="k">import</span> { CabinetProvider, FileBrowser, createClient } <span class="k">from</span> <span class="s">'@laravel-cabinet/react'</span>;
 <span class="k">import</span> <span class="s">'@laravel-cabinet/react/styles.css'</span>;
 
@@ -334,217 +435,73 @@ Cabinet::<span class="f">authorize</span>(<span class="k">function</span> (?User
         &lt;/<span class="n">CabinetProvider</span>&gt;
     );
 }</pre></div>
-        <div class="builds">Gives <a href="#b-gallery">1.1</a><a href="#b-limits">1.2</a><a href="#b-videos">1.4</a><a href="#b-folders">1.5</a></div>
-      </div>
-    </article>
-
-    <article class="step" data-step="references" data-slide data-label="2.6 Refer to files">
-      <div class="step-card"><span class="step-no">2.6</span><h3>Refer to files from your models</h3>
-        <p>A listing has a cover and a gallery. It refers to files. The files stay in their folders, and each file knows where it is used.</p>
-        <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/models/listing.rs</b><em>Rust</em></div>
-<pre><span class="c">#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::References)]</span>
-<span class="k">pub enum</span> <span class="n">ListingRef</span> {
-    <span class="c">#[reference("cover", one, accepts = [Image])]</span>
-    Cover,
-    <span class="c">#[reference("gallery", accepts = [Image], max = 20)]</span>
-    Gallery,
-}
-
-listing.<span class="f">references</span>(ListingRef::Cover).<span class="f">attach</span>(&amp;entry).<span class="k">await</span>?;
-listing.<span class="f">references</span>(ListingRef::Gallery).<span class="f">sync</span>(&amp;input.gallery).<span class="k">await</span>?;</pre></div>
-        <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>app/Files/ListingRef.php</b><em>PHP</em></div>
-<pre><span class="k">enum</span> <span class="n">ListingRef</span>: <span class="n">string</span> <span class="k">implements</span> \Cabinet\References
-{
-    <span class="c">#[Reference(one: true, accepts: [Kind::Image])]</span>
-    <span class="k">case</span> Cover = <span class="s">'cover'</span>;
-    <span class="c">#[Reference(accepts: [Kind::Image], max: 20)]</span>
-    <span class="k">case</span> Gallery = <span class="s">'gallery'</span>;
-}
-
-$listing-&gt;<span class="f">references</span>(ListingRef::Cover)-&gt;<span class="f">attach</span>($entry);
-$listing-&gt;<span class="f">references</span>(ListingRef::Gallery)-&gt;<span class="f">sync</span>($request-&gt;<span class="f">input</span>(<span class="s">'gallery'</span>));</pre></div>
-        <div class="builds">Gives <a href="#b-form">1.6</a></div>
-      </div>
-    </article>
-
-    <article class="step" data-step="form" data-slide data-label="2.7 Pick files in a form">
-      <div class="step-card"><span class="step-no">2.7</span><h3>Pick files in a form</h3>
-        <p>FileInput opens the picker and keeps the chosen files. The form sends their IDs. Your handler syncs them, as in 2.6.</p>
-        <div class="window"><div class="window-bar tsx"><span></span><span></span><span></span><b>resources/js/pages/listing-edit.tsx</b><em>React</em></div>
-<pre>&lt;<span class="n">FileInput</span>
-    label=<span class="s">"Gallery"</span>
-    name=<span class="s">"gallery"</span>
-    value={gallery}
-    onChange={setGallery}
-    root={contactFolder}
-    accept={[<span class="s">'image'</span>]}
-    max={<span class="n">20</span>}
-/&gt;</pre></div>
-        <div class="builds">Gives <a href="#b-form">1.6</a></div>
-      </div>
-    </article>
-
-    <article class="step" data-step="remote" data-slide data-label="2.8 Connect external storage">
-      <div class="step-card"><span class="step-no">2.8</span><h3>Connect the storage of your customers</h3>
-        <p>Your customers connect SharePoint, OneDrive, Dropbox, Google Drive, SFTP or WebDAV. Their files show as a folder. A file that a user picks is copied once, so pages never wait for the other system.</p>
-        <div class="window" data-lang="rust"><div class="window-bar"><span></span><span></span><span></span><b>src/app.rs</b><em>Rust</em></div>
-<pre><span class="k">use</span> cabinet::connectors::{Dropbox, Google, Graph, Sftp};
-
-CabinetServiceProvider::<span class="f">new</span>()
-    .<span class="f">connector</span>(Graph::<span class="f">new</span>())
-    .<span class="f">connector</span>(Dropbox::<span class="f">new</span>())
-    .<span class="f">connector</span>(Google::<span class="f">new</span>())
-    .<span class="f">connector</span>(Sftp::<span class="f">new</span>())</pre></div>
-        <div class="window" data-lang="php"><div class="window-bar"><span></span><span></span><span></span><b>config/cabinet.php</b><em>PHP</em></div>
-<pre><span class="s">'connectors'</span> =&gt; [
-    Cabinet\Connectors\Graph::<span class="k">class</span>,
-    Cabinet\Connectors\Dropbox::<span class="k">class</span>,
-    Cabinet\Connectors\Google::<span class="k">class</span>,
-    Cabinet\Connectors\Files\Sftp::<span class="k">class</span>,
-],</pre></div>
-        <div class="window"><div class="window-bar tsx"><span></span><span></span><span></span><b>resources/js/pages/settings.tsx</b><em>React</em></div>
-<pre>&lt;<span class="n">ConnectionsPanel</span> mountParent=<span class="s">"connections"</span> /&gt;</pre></div>
-      </div>
-    </article>
-  </div>
-  <div class="stage-col">
-    <div class="stage">
-      <div class="screen"><div class="screen-bar"><span></span><span></span><span></span><b data-url>crm.test</b></div>
-        <div class="screen-body"></div><p class="caption" aria-live="polite"></p><button type="button" class="replay">↻ Play again</button></div>
-    </div>
-  </div>
-</section>
-</div>
-
-<!-- ============================== part 3 ============================== -->
-<div data-part="Part 3 · Details and setup">
-<section class="wrap part" id="details" data-slide data-label="The details">
-  <span class="part-no reveal-up">Part 3 of 3</span>
-  <h2 class="reveal-up" style="--i:1">The details</h2>
-  <p class="lead reveal-up" style="--i:2">Try the rules. See where files come from, and who makes the image sizes. Then add cabinet to your app.</p>
-</section>
-
-<section class="wrap slide" id="rules" data-slide data-label="Try the rules">
-  <div class="slide-head">
-    <span class="no">3.1 · Rules</span>
-    <h2>Try the rules</h2>
-    <div><p>Drag a file onto a folder. Or select a file, then a folder. You get the answer of the HTTP API, with its message.</p>
-      <p>The folders are the four folders of 2.1.</p></div>
-  </div>
-  <div class="game" data-game>
-    <div class="pile">
-      <h3>Files and links</h3>
-      <button type="button" class="card" data-file="storefront" aria-pressed="false"><span class="k">JPG</span><span><b>storefront.jpg</b><small>image · 2.4 MB</small></span></button>
-      <button type="button" class="card" data-file="offer" aria-pressed="false"><span class="k">PDF</span><span><b>offer.pdf</b><small>pdf · 1.1 MB</small></span></button>
-      <button type="button" class="card" data-file="scan" aria-pressed="false"><span class="k">PDF</span><span><b>scan.pdf</b><small>pdf · 14.2 MB</small></span></button>
-      <button type="button" class="card" data-file="tour" aria-pressed="false"><span class="k">MP4</span><span><b>tour.mp4</b><small>video · 38.0 MB</small></span></button>
-      <button type="button" class="card" data-file="youtube" aria-pressed="false"><span class="k">▶</span><span><b>youtu.be/aqz-KE-bpKQ</b><small>video · YouTube link</small></span></button>
-      <button type="button" class="card" data-file="spotify" aria-pressed="false"><span class="k">♪</span><span><b>spotify:track:4uLU6h…</b><small>audio · link</small></span></button>
-    </div>
-    <div class="bins">
-      <h3>The folders of contact 1</h3>
-      <div class="bin-row">
-        <button type="button" class="bin" data-bin="photos"><b>Photos</b><small>Images only</small></button>
-        <button type="button" class="bin" data-bin="documents"><b>Documents</b><small>PDFs and documents only · up to 10 MB</small></button>
-        <button type="button" class="bin" data-bin="videos"><b>Videos</b><small>Videos only · uploads, YouTube, Vimeo</small></button>
-        <button type="button" class="bin" data-bin="logo"><b>Logo</b><small>Images only · one file</small></button>
-      </div>
-      <div class="answer-box" data-answer aria-live="polite"></div>
+      <p class="note">The component is the same for both packages. Install it with <code>npm install @laravel-cabinet/react</code>.</p>
     </div>
   </div>
 </section>
 
-<section class="wrap slide" id="sources" data-slide data-label="Where files come from">
-  <div class="slide-head">
-    <span class="no">3.2 · Sources</span>
-    <h2>Where files come from</h2>
-    <div><p>An entry in a folder can be an upload, a video, a link, a model of your app, or a file in the storage of your customer.</p>
-      <p>You can add your own sources and connectors.</p></div>
-  </div>
-  <div class="where-grid">
-    <div class="where-card"><span class="tag" style="background:var(--yellow)">Stored by cabinet</span><h3>Uploads</h3><p>Cabinet stores the file on a disk of your app: local, S3 or any other disk. Each upload has its own copy.</p><ul><li>disk</li></ul></div>
-    <div class="where-card"><span class="tag" style="background:var(--blue)">Only an ID</span><h3>Videos, links and models</h3><p>Cabinet stores the ID and the title. The browser shows a player or a link. Your models can be in folders too, next to their files.</p><ul><li>youtube</li><li>vimeo</li><li>link</li><li>record</li></ul></div>
-    <div class="where-card"><span class="tag" style="background:var(--green)">Connected</span><h3>The storage of your customers</h3><p>Each customer connects an account. Its files show as a folder. A file that a user picks is copied once and kept up to date.</p><ul><li>SharePoint</li><li>OneDrive</li><li>Teams</li><li>Dropbox</li><li>Google Drive</li><li>SFTP</li><li>FTP</li><li>WebDAV</li><li>S3</li></ul></div>
-  </div>
-  <div class="flow">
-    <div><b>Browse</b><p>The folder lists the remote files live. Nothing is stored yet.</p><small>connections/marketing</small></div>
-    <div><b>Pick</b><p>A user picks a file for a cover, or drags it into a folder.</p><small>one entry for each remote file</small></div>
-    <div><b>Copy</b><p>A queued job copies the file and makes the image sizes.</p><small>pending → ready</small></div>
-    <div><b>Keep up to date</b><p>When the file changes, cabinet copies it again. When it is deleted, you choose: keep, detach or delete.</p><small>cabinet:sync</small></div>
-  </div>
-</section>
-
-<section class="wrap slide" id="images" data-slide data-label="Who makes the image sizes">
-  <div class="slide-head">
-    <span class="no">3.3 · Image sizes</span>
-    <h2>Who makes the image sizes</h2>
-    <div><p>Your app can make the sizes itself. Or an image service makes them, and cabinet gives the correct URL.</p></div>
-  </div>
-  <div class="viz" data-makers>
-    <div class="viz-bar"><span class="title">The URL of the size thumb</span>
-      <div class="group">
-        <button type="button" class="ctl" data-maker="native" aria-pressed="true">In your app</button>
-        <button type="button" class="ctl" data-maker="imgproxy" aria-pressed="false">imgproxy</button>
-        <button type="button" class="ctl" data-maker="cloudflare" aria-pressed="false">Cloudflare Images</button>
-      </div>
+<!-- ============================== flexibility ============================== -->
+<section class="wrap section" id="flexibility">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">05 · Flexibility</span>
+      <h2>What you can change.</h2>
     </div>
-    <div class="maker" data-maker-out aria-live="polite" style="padding:16px;display:grid;gap:10px">
-      <div class="url" data-maker-url style="font:400 13px/1.6 var(--mono);background:var(--ink);color:var(--paper);padding:10px 12px;overflow-wrap:anywhere">/cabinet/entries/01jf8q…/variants/<span class="hl">thumb</span></div>
-      <dl class="kv"><dt>Resizes</dt><dd data-maker-who style="font-family:inherit">Your app, on the first request for the size. The command <code>cabinet:variants</code> makes them before.</dd><dt>Stores</dt><dd data-maker-store style="font-family:inherit"><code>cabinet/01jf8q…/thumb.webp</code>, next to the original.</dd></dl>
+    <div>
+      <p>The defaults are small. These parts change without a rewrite.</p>
+    </div>
+  </div>
+  <div class="flex-grid">
+    <div class="flex">
+      <h3>Rules per folder</h3>
+      <p>Set the kinds, the sources, the largest file and whether a folder holds one entry or a list. A folder that a user makes keeps the rules of its parent.</p>
+    </div>
+    <div class="flex">
+      <h3>Access</h3>
+      <p>One function decides each request. Use your own roles, your teams or your tenancy.</p>
+    </div>
+    <div class="flex">
+      <h3>Image sizes</h3>
+      <p>Make the sizes in your app with the <code>native</code> feature. Or let imgproxy or Cloudflare Images make them, and let cabinet build the URL.</p>
+    </div>
+    <div class="flex">
+      <h3>Storage and tenants</h3>
+      <p>Use local, S3 or another disk. A folder can use its own disk. A tenant prefix keeps the files of each tenant apart.</p>
+    </div>
+    <div class="flex">
+      <h3>PHP and Rust</h3>
+      <p>Both packages use the same tables, the same disk layout and the same HTTP API. You can change the language later and keep your data.</p>
+    </div>
+    <div class="flex">
+      <h3>Your own parts</h3>
+      <p>Add a source, a transformer or a server action of your own. Change the storage layout or the kind detection.</p>
     </div>
   </div>
 </section>
 
-<section class="wrap slide" id="setup" data-slide data-label="Add cabinet to your app">
-  <div class="slide-head">
-    <span class="no">3.4 · Setup</span>
-    <h2>Add cabinet to your app</h2>
-    <div><p>Do these steps. Then each contact has its folders, and the contact page shows them.</p></div>
+<!-- ============================== demo ============================== -->
+<section class="wrap section" id="demo">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">06 · Try it</span>
+      <h2>See it run.</h2>
+    </div>
+    <div>
+      <p>The demo is a small CRM. The Rust app, its SQLite database and the image resizer run in your browser with <a href="https://laravel-rust-wasm.mateffy.org">laravel-rust-wasm</a>. No data goes to a server.</p>
+    </div>
   </div>
-  <div class="setup">
-    <div class="setup-step"><div class="side"><b>Install the package</b><small data-lang="php">Then run the migration. It adds the tables of cabinet.</small><small data-lang="rust">The feature <code>native</code> makes image sizes in your app.</small></div>
-      <div class="body"><div class="file sh">terminal</div>
-<pre data-lang="php">composer require <span class="v">mateffy/laravel-cabinet</span>
-php artisan migrate</pre>
-<pre data-lang="rust">cargo add <span class="v">laravel-cabinet</span> --features native
-laravel migrate</pre></div></div>
-    <div class="setup-step"><div class="side"><b>Declare the folders and the sizes</b><small>The enums of 2.1 and 2.3.</small></div>
-      <div class="body refs"><p>Put the enum of <a href="#code">2.1</a> and the enum of 2.3 in <code data-lang="php">app/Files/</code><code data-lang="rust">src/models/contact.rs</code>.</p></div></div>
-    <div class="setup-step"><div class="side"><b>Give the model its folders</b><small>The code of 2.2.</small></div>
-      <div class="body refs"><p>Add the code of 2.2 to <code data-lang="php">app/Models/Contact.php</code><code data-lang="rust">src/models/contact.rs</code>.</p></div></div>
-    <div class="setup-step"><div class="side"><b>Register cabinet and your access rules</b><small>The code of 2.4. Without an access function, the app does not start.</small></div>
-      <div class="body refs"><p>Add the code of 2.4 to <code data-lang="php">app/Providers/AppServiceProvider.php</code><code data-lang="rust">src/app.rs</code>.</p></div></div>
-    <div class="setup-step"><div class="side"><b>Show the file browser</b><small>React 19. Send the folder of the contact as a prop.</small></div>
-      <div class="body"><div class="file sh">terminal</div>
-<pre>npm install <span class="v">@laravel-cabinet/react</span></pre>
-        <div class="file" data-lang="php">app/Http/Controllers/ContactController.php</div><div class="file" data-lang="rust">src/http/handlers/contacts.rs</div>
-<pre data-lang="php"><span class="k">return</span> Inertia::<span class="f">render</span>(<span class="s">'contact'</span>, [<span class="s">'folder'</span> =&gt; $contact-&gt;<span class="f">folder</span>()-&gt;<span class="f">path</span>()]);</pre>
-<pre data-lang="rust">inertia::<span class="f">render</span>(<span class="s">"contact"</span>, json!({ <span class="s">"folder"</span>: contact.<span class="f">folder</span>().<span class="f">path</span>() }))</pre></div></div>
-  </div>
-  <div class="next" style="margin-top:22px;display:flex;flex-wrap:wrap;gap:14px">
-    <a class="btn violet" href="/reference/">Read the reference</a>
-    <a class="btn" href="https://github.com/mateffy/laravel-cabinet">Source on GitHub</a>
-  </div>
-</section>
-
-<section class="wrap slide" id="demo" data-slide data-label="Try it">
-  <div class="slide-head">
-    <span class="no">3.5 · Try it</span>
-    <h2>Try it in your browser</h2>
-    <div><p>The demo is a small CRM. The Rust app, its SQLite database and the image resizer run in your browser with <a href="https://laravel-rust-wasm.mateffy.org">laravel-rust-wasm</a>. No data goes to a server.</p></div>
-  </div>
-  <div class="end-grid">
-    <a class="demo-card" href="/demo/"><img src="/assets/shots/demo.jpg" width="1280" height="900" alt="The demo app: Acme Corp, the folder Photos, with two photos and an uploaded image." loading="lazy"><span>Open the demo →</span></a>
+  <div class="next">
+    <a class="demo-card" href="/demo/">
+      <img src="/assets/shots/demo.jpg" width="1280" height="900" alt="The demo app: Acme Corp, the folder Photos, with two photos and an uploaded image." loading="lazy">
+      <span>Open the demo →</span>
+    </a>
     <div class="links-col">
-      <a href="/reference/"><b>Reference</b><small>All options, the HTTP API and the React components.</small></a>
+      <a href="/reference/"><b>The reference</b><small>All options, the HTTP API and the React components.</small></a>
       <a href="https://github.com/mateffy/laravel-cabinet"><b>GitHub</b><small>The PHP package, the Rust crate, the React package and this website.</small></a>
-      <a href="https://laravel-tenants.mateffy.org"><b>laravel-tenants</b><small>A database for each tenant, for Laravel Rust.</small></a>
-      <a href="https://laravel-rust-wasm.mateffy.org"><b>laravel-rust-wasm</b><small>Runs a Laravel Rust app in the browser.</small></a>
-      <a href="https://laravel-job-progress.mateffy.org"><b>laravel-job-progress</b><small>The progress of queue jobs, for PHP Laravel.</small></a>
+      <a href="https://docs.rs/laravel-cabinet"><b>docs.rs</b><small>The Rust API, with every type and method.</small></a>
     </div>
   </div>
 </section>
-</div>
 
 </main>
 
@@ -557,16 +514,6 @@ laravel migrate</pre></div></div>
   </div>
 </footer>
 
-<nav class="deckbar" data-deckbar aria-label="Slides">
-  <button type="button" data-prev aria-label="Previous slide">←</button>
-  <div class="where"><small data-where-part>Start</small><b data-where-label aria-live="polite">Files and folders for Laravel</b></div>
-  <button type="button" data-next aria-label="Next slide">→</button>
-  <div class="lang" role="group" aria-label="Language of the code examples">
-    <button type="button" data-set-lang="php" aria-pressed="true">PHP</button>
-    <button type="button" data-set-lang="rust" aria-pressed="false">Rust</button>
-  </div>
-</nav>
-
-<script type="module" src="/assets/deck.js"></script>
+<script type="module" src="/assets/site.js"></script>
 </body>
 </html>

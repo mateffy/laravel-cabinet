@@ -46,3 +46,20 @@ function referenceMenu() {
 }
 
 referenceMenu();
+
+// The language of the code examples: PHP or Rust, the same on every page.
+function languages() {
+  const buttons = $$('[data-set-lang]');
+  if (buttons.length === 0) return;
+  const set = (lang, remember = true) => {
+    document.documentElement.dataset.lang = lang;
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setLang === lang)));
+    if (remember) {
+      try { localStorage.setItem('cabinet-lang', lang); } catch { /* private mode */ }
+    }
+  };
+  for (const button of buttons) button.addEventListener('click', () => set(button.dataset.setLang));
+  set(document.documentElement.dataset.lang || 'php', false);
+}
+
+languages();

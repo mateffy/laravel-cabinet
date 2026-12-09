@@ -132,8 +132,10 @@ A check failure is an HTTP 422.
   and without escaped Unicode: PHP uses `JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE`. Readers
   accept any valid JSON.
 - **Booleans** are not used in columns. Flags live in JSON.
-- **MySQL and MariaDB**: every table uses charset `utf8mb4` and collation `utf8mb4_unicode_ci`.
-  Rust sets these on the blueprint.
+- **MySQL and MariaDB**: every table uses charset `utf8mb4` and collation `utf8mb4_bin`. Paths
+  and external IDs are case-sensitive, so `Images` and `images` must be two folders. Rust sets these
+  on the blueprint. A search by name compares lower-cased values; it does not rely on the collation.
+- **Prefix queries are case-sensitive** on every driver: `substr(column, 1, n) = prefix`, not `LIKE`.
 - **Indexes** use the default names `{table}_{columns}_{index|unique}`.
 - **One migration, the same file stem in both packages**: `2026_12_10_000000_create_cabinet_tables`.
   Both frameworks use the same `migrations` table, so the app that migrates first records the
@@ -304,10 +306,12 @@ Options: `format` (`webp`, `jpeg`, `png`, `avif`, or the original format), `qual
 
 URL formats:
 
-- imgproxy: `{base}/{signature}/rs:{fill|fit|force}:{w}:{h}[/q:{quality}]/{base64url(original_url)}.{ext}`.
+- imgproxy: `{base}/{signature}/rs:{fill|fit|force}:{w}:{h}[/q:{quality}]/{base64url(original_url)}[.{ext}]`.
+  The extension is there only when the variant has a format.
   The signature is HMAC-SHA256 with the key over the salt plus the path, in base64url without
   padding, as imgproxy documents. With no key, the signature is `insecure`.
-- Cloudflare: `{zone}/cdn-cgi/image/width={w},height={h},fit={cover|contain|scale-down},format={format}/{original_url}`.
+- Cloudflare: `{zone}/cdn-cgi/image/width={w},height={h},fit={cover|contain|scale-down|pad},format={format}[,quality={q}]/{original_url}`.
+  `fill` uses `fit=pad`, because Cloudflare cannot stretch.
 
 ### 7.3 Stored variants
 
@@ -535,7 +539,15 @@ a model with references has no morph alias. The same model must have the same ty
   is.
 - **Sync** a role with a list of entry IDs: the role then holds exactly these entries, in this
   order.
-- Each attach and sync checks the role's rules. A failure is a 422 with the messages of section 3.3.
+- Each attach and sync checks the role's rules for the entries that are new in the role. A failure
+  is a 422 with the messages of section 3.3. Too many entries:
+  - for a `one` role: `the role {role} holds one entry`;
+  - for a `many` role: `the role {role} holds at most {max} entries`.
+- Sync with the ID of an entry that does not exist fails with 404 `no entry \`{id}\`` before it
+  changes anything.
+- `Referencing` fires once for each entry that is new in the role.
+- `{title}` below is the record title of the model, or `{model_type} {model_key}` when it has none.
+  A `restrict` reference blocks only while its model exists.
 - **Deleting an entry with a `restrict` reference** is refused with 409:
   `this entry is used by {title} as {role}`.
 - **Deleting an entry with only `detach` references** removes the references.
@@ -604,6 +616,9 @@ All routes are under `CABINET_PREFIX` (default `/cabinet`). Bodies are JSON, exc
 | `GET /connections/{id}/thumbnails/{item}` | `size` | the bytes | View |
 | `GET /connections/connect/{connector}` | `name`, `mount` | 302 | Manage |
 | `GET /connections/callback/{connector}` | the provider's parameters | 302 | — |
+
+Uploads larger than `CABINET_MAX_UPLOAD_MEGABYTES` get a 422 with `errors.file`. A 413 from the
+body limit of the server is also allowed.
 
 Errors: `{ "message": string }`. Validation errors: `{ "message": string, "errors": { field: [string] } }`
 with 422. Not allowed: 403 `this action is not allowed`. Unknown entry: 404 `no entry \`{id}\``.
@@ -677,7 +692,8 @@ An app registers actions. They show in the context menu of the browser.
 
 The authorizer gets `Run(name)` before the handler runs.
 
-Built-in actions: `download`, `rename`, `move`, `duplicate`, `delete`, `copy-to-cabinet` (remote
+Built-in actions (the names, labels and icons of the Rust reference; `download` only for `disk`;
+`refresh` asks the authorizer for `Update`): `download`, `rename`, `move`, `duplicate`, `delete`, `copy-to-cabinet` (remote
 entries), `refresh` (remote entries and source items), `detach` (remote entries). An app can remove
 or replace them.
 
@@ -777,6 +793,13 @@ The same environment keys in both packages:
 
 `CABINET_DELETE_ORPHANS` is removed: an entry owns its bytes.
 
+Defaults in both packages:
+- The sources `disk`, `record`, `link` (http and https), `youtube` and `vimeo` are registered.
+- The transformer is `native` when the package can make images (PHP: always; Rust: with the feature
+  `native`), or `imgproxy` / `cloudflare` when their keys are set.
+- Images get `metadata.width` and `metadata.height` whenever the package can read them.
+- Native WebP may be lossy in one package and lossless in the other. The sizes are the same.
+
 Tenants:
 - Rust: with the `tenants` feature, files go to `tenants/{tenant}/{directory}/…`, and the tables are
   in the tenant database.
@@ -791,6 +814,7 @@ An app that moves between the two packages must give the same prefix.
 | Task | Rust | PHP |
 |---|---|---|
 | Folders of a model | `impl HasFolder for Contact` + `#[derive(Folders)] enum ContactFolder` | `Contact implements HasFolder` + `enum ContactFolder: string` with `#[Folder]` |
+| Attribute options | `max_megabytes = 10`, `on_delete = Restrict` | `maxMegabytes: 10`, `onDelete: OnDelete::Restrict` (camel case) |
 | A fixed folder | `contact.files(ContactFolder::Photos)` | `$contact->files(ContactFolder::Photos)` |
 | Upload | `.add_upload(&upload).await?` | `->addUpload($request->file('photo'))` |
 | Link | `.add_url(url).await?` | `->addUrl($url)` |

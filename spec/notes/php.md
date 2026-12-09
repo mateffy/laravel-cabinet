@@ -312,3 +312,27 @@ section 18 is open, and what PHP does:
 - The fixture migrations of the v1 tables have numeric prefixes. The copied files of v1 sort
   `basic_files` before `directories`, and `basic_files` has a foreign key to `directories`. With the
   prefixes, the fixture builds the v1 database on MySQL too.
+
+## The end-to-end test and the coverage (wave 4)
+
+- `php/tests/e2e/run.sh` runs the package in a real `testbench serve` process: a temporary SQLite
+  database, a temporary local disk, and real HTTP over TCP from `php/tests/e2e/scenario.php`. It
+  exits non-zero on the first failed check, and `E2E_REPORT=file` also writes the transcript.
+- The fixture app is `php/workbench/`: one `Contact` with the fixed folders `images`, `documents`
+  and `avatar`, the roles `avatar`, `attachments` and `locked` (`OnDelete::Restrict`), an
+  authorizer that refuses the folder `forbidden`, and the test routes `/_test/ping`,
+  `/_test/contacts` and `/_test/references`. `run.sh` writes a `testbench.yaml` in a temporary
+  work directory that names the two providers and the two migration paths, so the package's own
+  `testbench.yaml` stays as the tests use it.
+- The work directory is the testbench working path, so the run does not touch `vendor/` or the
+  database of another run: `sys_get_temp_dir()`, a free port, and a symlink to the repository's
+  `vendor/` (testbench resolves its vendor path from the working path).
+- The files at `php/tests/e2e/fixtures/` are checked in: a 64 × 48 PNG and a one-page PDF.
+  `php/tests/e2e/fixtures/make.php` writes them again when they must change. The scenario asserts
+  the served bytes against the file on disk, and a `Range: bytes=0-9` request against the slice.
+- Coverage: 100% of the executable lines of `php/src` is not reached. The 11 lines that remain are
+  defensive: a guard that the type system makes unreachable, a PHP function failing, a row that
+  disappears between the plan and the write, and a Laravel exception that comes before the check of
+  the package. The `.cache/missing.php` helper of a coverage run prints them with their reasons.
+- `phpunit.xml.dist` sets `memory_limit` to 1G: the in-process Rector test boots Rector, which
+  needs more than the default 128M when PCOV is on.

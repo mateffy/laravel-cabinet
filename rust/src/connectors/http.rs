@@ -82,3 +82,147 @@ fn refusal(response: &Response, status: u16) -> Error {
 pub(crate) fn encode(value: &str) -> String {
     url::form_urlencoded::byte_serialize(value.as_bytes()).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use laravel::http::client::{self, response};
+    use serde_json::json;
+
+    #[test]
+    fn a_provider_error_names_the_status_and_its_message() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with(
+                "example.test/*",
+                response().status(500).json(json!({ "error": { "message": "boom" } })),
+            );
+            let error = send_json(client::get("https://example.test/x")).await.unwrap_err();
+            assert!(
+                matches!(&error, Error::Connector(message) if message == "boom"),
+                "{error}"
+            );
+        });
+    }
+
+    #[test]
+    fn a_401_or_403_is_unauthorized() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with(
+                    "example.test/401",
+                    response().status(401).json(json!({ "error_description": "expired" })),
+                )
+                .with(
+                    "example.test/403",
+                    response().status(403).json(json!({ "error_summary": "refused" })),
+                );
+            let error = send_json(client::get("https://example.test/401")).await.unwrap_err();
+            assert!(
+                matches!(&error, Error::Unauthorized(message) if message == "expired"),
+                "{error}"
+            );
+            let error = send_json(client::get("https://example.test/403")).await.unwrap_err();
+            assert!(
+                matches!(&error, Error::Unauthorized(message) if message == "refused"),
+                "{error}"
+            );
+        });
+    }
+
+    #[test]
+    fn a_success_without_json_is_a_connector_error() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("example.test/*", "not json");
+            let error = send_json(client::get("https://example.test/x")).await.unwrap_err();
+            assert!(
+                matches!(&error, Error::Connector(message) if message.contains("without JSON")),
+                "{error}"
+            );
+            let error = send_json_missing(client::get("https://example.test/x"), &[404])
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(&error, Error::Connector(message) if message.contains("without JSON")),
+                "{error}"
+            );
+        });
+    }
+
+    #[test]
+    fn missing_statuses_are_gone() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with("example.test/409", response().status(409).body("{}"))
+                .with("example.test/404", response().status(404).body("{}"));
+            assert!(
+                send_json_missing(client::get("https://example.test/409"), &[409])
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+            assert!(
+                send_json_optional(client::get("https://example.test/404"))
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        });
+    }
+
+    #[test]
+    fn errors_of_missing_requests_are_mapped() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with("example.test/401", response().status(401).body("{}"))
+                .with(
+                    "example.test/500",
+                    response().status(500).json(json!({ "error": "down" })),
+                );
+            let error = send_json_missing(client::get("https://example.test/401"), &[404])
+                .await
+                .unwrap_err();
+            assert!(matches!(error, Error::Unauthorized(_)), "{error}");
+            let error = send_json_optional(client::get("https://example.test/500"))
+                .await
+                .unwrap_err();
+            assert!(matches!(error, Error::Connector(_)), "{error}");
+        });
+    }
+
+    #[test]
+    fn bytes_are_read_and_errors_mapped() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with("example.test/bytes", response().body(b"BYTES".to_vec()))
+                .with(
+                    "example.test/403",
+                    response().status(403).json(json!({ "error": { "message": "no" } })),
+                )
+                .with("example.test/500", response().status(500).body("boom"));
+            assert_eq!(
+                send_bytes(client::get("https://example.test/bytes")).await.unwrap(),
+                b"BYTES"
+            );
+            let error = send_bytes(client::get("https://example.test/403")).await.unwrap_err();
+            assert!(
+                matches!(&error, Error::Unauthorized(message) if message == "no"),
+                "{error}"
+            );
+            let error = send_bytes(client::get("https://example.test/500")).await.unwrap_err();
+            assert!(matches!(error, Error::Connector(_)), "{error}");
+        });
+    }
+
+    #[test]
+    fn a_body_names_the_providers_message() {
+        assert_eq!(message_of(Some(&json!({ "error": { "message": "m" } })), 500), "m");
+        assert_eq!(message_of(Some(&json!({ "error": "e" })), 500), "e");
+        assert_eq!(message_of(None, 500), "the connector answered 500");
+    }
+
+    #[test]
+    fn values_are_encoded_for_a_query_string() {
+        assert_eq!(encode("a b/c"), "a+b%2Fc");
+        assert_eq!(encode("plain"), "plain");
+    }
+}

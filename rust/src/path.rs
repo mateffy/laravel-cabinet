@@ -294,5 +294,43 @@ mod tests {
             .rebase(&FolderPath::parse("a/b").unwrap(), &FolderPath::parse("x").unwrap())
             .unwrap();
         assert_eq!(moved.as_str(), "x/c");
+        assert_eq!(
+            path.rebase(&FolderPath::root(), &FolderPath::parse("x").unwrap())
+                .unwrap()
+                .as_str(),
+            "x/a/b/c"
+        );
+        assert_eq!(
+            path.rebase(&path, &FolderPath::parse("x").unwrap()).unwrap().as_str(),
+            "x"
+        );
+    }
+
+    #[test]
+    fn joins_and_walks_to_the_root() {
+        let path = FolderPath::parse("a/b").unwrap();
+        assert_eq!(path.join("").unwrap(), path);
+        assert_eq!(FolderPath::root().join("a/b").unwrap().as_str(), "a/b");
+        assert_eq!(path.join("c/d").unwrap().as_str(), "a/b/c/d");
+        assert!(FolderPath::root().parent().is_none());
+    }
+
+    #[test]
+    fn a_long_name_is_cut_at_a_character_boundary() {
+        let name = format!("{}é", "a".repeat(MAX_NAME - 1));
+        assert_eq!(sanitize(&name), "a".repeat(MAX_NAME - 1));
+    }
+
+    #[test]
+    fn a_path_round_trips_through_text_and_json() {
+        let path = FolderPath::parse("contacts/42").unwrap();
+        assert_eq!(path.to_string(), "contacts/42");
+        assert_eq!(format!("{path:?}"), "FolderPath(\"contacts/42\")");
+        assert_eq!(path.as_ref(), "contacts/42");
+        assert_eq!(serde_json::to_string(&path).unwrap(), "\"contacts/42\"");
+        assert_eq!(serde_json::from_str::<FolderPath>("\"contacts/42\"").unwrap(), path);
+        assert!(serde_json::from_str::<FolderPath>("\"a//b\"").is_err());
+        assert_eq!("contacts/42".parse::<FolderPath>().unwrap(), path);
+        assert!("a//b".parse::<FolderPath>().is_err());
     }
 }

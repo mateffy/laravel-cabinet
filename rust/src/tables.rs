@@ -175,3 +175,45 @@ pub(crate) fn timestamp(seconds: i64) -> crate::Timestamp {
 pub(crate) fn new_id() -> String {
     laravel::str::ulid().to_string().to_ascii_lowercase()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn joins_paths_and_names_a_connection() {
+        assert_eq!(join("", "a"), "a");
+        assert_eq!(join("a", ""), "a");
+        assert_eq!(join("a", "b"), "a/b");
+    }
+
+    #[test]
+    fn an_error_in_a_transaction_is_kept() {
+        crate::test_support::in_app(async || {
+            let outcome = transaction::<(), _>(async || Err(Error::Rejected("no".to_owned()))).await;
+            assert!(matches!(outcome, Err(Error::Rejected(message)) if message == "no"));
+            let value = transaction(async || Ok(7)).await.unwrap();
+            assert_eq!(value, 7);
+        });
+    }
+
+    #[test]
+    fn a_named_connection_is_used() {
+        crate::test_support::in_app_with(
+            [("DB_CONNECTION", "sqlite"), ("CABINET_CONNECTION", "sqlite")],
+            async || {
+                assert_eq!(CabinetConfig::current().connection, "sqlite");
+                let count: u64 = table(ENTRIES).count().await.unwrap();
+                assert_eq!(count, 0);
+                assert!(connection().is_ok());
+            },
+        );
+    }
+
+    #[test]
+    fn a_timestamp_is_seconds_or_the_epoch() {
+        assert_eq!(timestamp(1_700_000_000).as_second(), 1_700_000_000);
+        assert_eq!(timestamp(i64::MIN).as_second(), 0);
+        assert_ne!(new_id(), "");
+    }
+}

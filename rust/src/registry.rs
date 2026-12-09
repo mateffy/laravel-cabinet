@@ -569,3 +569,192 @@ impl fmt::Debug for Registry {
 pub(crate) async fn registry() -> Result<Arc<Registry>> {
     Ok(laravel::resolve::<Registry>().await?.into())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::actions::ServerAction;
+    use crate::connectors::{Connect, Connector, RemoteItem, RemotePage};
+    use crate::folder::Folder;
+    use crate::folders::FixedFolder;
+    use crate::references::Role;
+    use futures::future::BoxFuture;
+
+    fn folder(segment: &'static str) -> FixedFolder {
+        FixedFolder {
+            segment,
+            label: "Label",
+            rules: Rules::new(),
+            disk: None,
+            validate: None,
+        }
+    }
+
+    fn mount(base: &str, model: bool, folders: Vec<FixedFolder>) -> Mount {
+        Mount {
+            base: FolderPath::parse(base).unwrap(),
+            folders: FolderSet { folders },
+            model: model.then(|| ModelMount {
+                label: Arc::new(|key| Box::pin(async move { Ok(Some(format!("Model {key}"))) })),
+                list: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
+            }),
+        }
+    }
+
+    #[derive(Debug)]
+    struct BadConnector;
+
+    impl Connector for BadConnector {
+        const NAME: &'static str = "Bad Name!";
+        const LABEL: &'static str = "Bad";
+
+        fn list<'a>(
+            &'a self,
+            _: &'a Connect,
+            _: Option<&'a str>,
+            _: Option<&'a str>,
+        ) -> BoxFuture<'a, Result<RemotePage>> {
+            Box::pin(async { Ok(RemotePage::default()) })
+        }
+
+        fn stat<'a>(&'a self, _: &'a Connect, _: &'a str) -> BoxFuture<'a, Result<Option<RemoteItem>>> {
+            Box::pin(async { Ok(None) })
+        }
+
+        fn read<'a>(&'a self, _: &'a Connect, _: &'a str) -> BoxFuture<'a, Result<Vec<u8>>> {
+            Box::pin(async { Ok(Vec::new()) })
+        }
+    }
+
+    #[test]
+    fn the_registry_problems_name_every_problem() {
+        let mut registry = Registry::default();
+        let mut bad = folder("bad/name");
+        bad.rules.variants = vec!["thumb".to_owned()];
+        bad.rules.sources = vec!["gone".to_owned()];
+        registry
+            .mounts
+            .push(mount("@feeds", false, vec![bad, folder("bad/name")]));
+        registry.mounts.push(mount("contacts", true, Vec::new()));
+        registry.mounts.push(mount("contacts", true, Vec::new()));
+        registry.roles.push(RoleDef {
+            model_type: "listing",
+            name: "cover",
+            role: Role::one().source_name("gone"),
+        });
+        registry.actions.push(ServerAction::new("broken", "Broken"));
+        registry.connectors.push(Arc::new(BadConnector));
+        let problems = registry.problems();
+        for expected in [
+            "reserved for feeds",
+            "isn't a valid name",
+            "two fixed folders named",
+            "uses the variant `thumb`",
+            "accepts the source `gone`",
+            "two model types share the folder",
+            "the action `broken` has no handler",
+            "needs a name of 1 to 32",
+        ] {
+            assert!(
+                problems.iter().any(|problem| problem.contains(expected)),
+                "{expected}: {problems:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn labels_come_from_the_mount_or_the_path() {
+        let registry = {
+            let mut registry = Registry::default();
+            registry
+                .mounts
+                .push(mount("crm/contacts", true, vec![folder("images")]));
+            registry.mounts.push(mount("shared", false, vec![folder("brand")]));
+            registry
+        };
+        let label = |path: &str| laravel::testing::__run(registry.label(&FolderPath::parse(path).unwrap())).unwrap();
+        assert_eq!(label("crm/contacts/42"), "Model 42");
+        assert_eq!(label("shared/brand"), "Label");
+        assert_eq!(label(""), "Files");
+        assert_eq!(label("crm"), "Crm");
+        assert_eq!(label("dynamic"), "dynamic");
+
+        let mut unlabeled = Registry::default();
+        unlabeled.mounts.push(Mount {
+            base: FolderPath::parse("contacts").unwrap(),
+            folders: FolderSet { folders: Vec::new() },
+            model: Some(ModelMount {
+                label: Arc::new(|_| Box::pin(async { Ok(None) })),
+                list: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
+            }),
+        });
+        let label = laravel::testing::__run(unlabeled.label(&FolderPath::parse("contacts/42").unwrap())).unwrap();
+        assert_eq!(label, "42");
+    }
+
+    #[test]
+    fn records_are_found_only_when_their_type_is_registered() {
+        let mut registry = Registry::default();
+        registry.records.push(RecordType {
+            name: "contract",
+            find: Arc::new(|key| {
+                Box::pin(async move {
+                    Ok(Some(RecordInfo {
+                        title: format!("Contract {key}"),
+                        url: None,
+                    }))
+                })
+            }),
+        });
+        laravel::testing::__run(async {
+            assert_eq!(
+                registry.record("contract", "7").await.unwrap().unwrap().title,
+                "Contract 7"
+            );
+            assert!(registry.record("listing", "7").await.unwrap().is_none());
+        });
+    }
+
+    #[test]
+    fn folder_names_and_relative_paths() {
+        assert_eq!(title_case("crm-contacts"), "Crm contacts");
+        assert_eq!(title_case("a_b"), "A b");
+        assert_eq!(title_case(""), "");
+        let path = FolderPath::parse("a/b/c").unwrap();
+        assert_eq!(relative(&path, &FolderPath::root()).as_deref(), Some("a/b/c"));
+        assert_eq!(
+            relative(&path, &FolderPath::parse("a").unwrap()).as_deref(),
+            Some("b/c")
+        );
+        assert_eq!(relative(&path, &path), None);
+        assert_eq!(relative(&FolderPath::parse("x").unwrap(), &path), None);
+    }
+
+    #[test]
+    fn the_debug_output_names_what_is_registered() {
+        let mut registry = Registry::default();
+        registry.mounts.push(mount("contacts", true, vec![folder("images")]));
+        registry.connectors.push(Arc::new(BadConnector));
+        registry.actions.push(ServerAction::new("x", "X"));
+        let text = format!("{registry:?}");
+        assert!(text.contains("contacts") && text.contains("Bad Name!"), "{text}");
+        assert!(text.contains("Registry"), "{text}");
+        // The boilerplate of the test connector answers empty.
+        laravel::testing::__run(async {
+            let connector = BadConnector;
+            let connect = Connect::for_test(&serde_json::json!({}));
+            assert_eq!(connector.list(&connect, None, None).await.unwrap().items.len(), 0);
+            assert!(connector.stat(&connect, "x").await.unwrap().is_none());
+            assert_eq!(connector.read(&connect, "x").await.unwrap().len(), 0);
+        });
+        // The mount helpers agree on the declared children.
+        laravel::testing::__run(async {
+            let children = registry
+                .declared_children(&FolderPath::parse("contacts").unwrap())
+                .await
+                .unwrap();
+            assert_eq!(children.len(), 0);
+            let _ = Folder::parse("contacts/42/images").unwrap();
+        });
+    }
+}

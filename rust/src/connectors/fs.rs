@@ -196,46 +196,70 @@ impl Files {
 
     async fn list(self, connect: &Connect, folder: Option<&str>) -> Result<RemotePage> {
         let operator = self.operator(connect)?;
-        let path = folder.unwrap_or_default().trim_matches('/');
-        let entries = operator.list_with(path).await.map_err(|error| map_error(&error))?;
-        let mut items: Vec<RemoteItem> = entries
-            .into_iter()
-            .filter_map(|entry| {
-                let child = entry.path().trim_matches('/');
-                // One level only: the browser shows the folders and files of this folder.
-                if !is_child(path, child) {
-                    return None;
-                }
-                Some(item_of(child, entry.metadata()))
-            })
-            .collect();
-        items.sort_by(|a, b| {
-            b.folder
-                .cmp(&a.folder)
-                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-                .then_with(|| a.name.cmp(&b.name))
-        });
-        // OpenDAL lists a folder in one answer; the file systems have no page cursor.
-        Ok(RemotePage { items, cursor: None })
+        list_with(&operator, folder).await
     }
 
     async fn stat(self, connect: &Connect, id: &str) -> Result<Option<RemoteItem>> {
         let operator = self.operator(connect)?;
-        match operator.stat_with(id).await {
-            Ok(metadata) => Ok(Some(item_of(id, &metadata))),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(map_error(&error)),
-        }
+        stat_with(&operator, id).await
     }
 
     async fn read(self, connect: &Connect, id: &str) -> Result<Vec<u8>> {
         let operator = self.operator(connect)?;
-        Ok(operator
-            .read_with(id)
-            .await
-            .map_err(|error| map_error(&error))?
-            .to_vec())
+        read_with(&operator, id).await
     }
+}
+
+/// One level of the items in `folder`, folders first, as [`Files::list`] returns them.
+async fn list_with(operator: &Operator, folder: Option<&str>) -> Result<RemotePage> {
+    let path = folder.unwrap_or_default().trim_matches('/');
+    // A trailing slash asks OpenDAL for the folder's children, not the folder as an entry.
+    let list_path = if path.is_empty() {
+        String::new()
+    } else {
+        format!("{path}/")
+    };
+    let entries = operator
+        .list_with(&list_path)
+        .await
+        .map_err(|error| map_error(&error))?;
+    let mut items: Vec<RemoteItem> = entries
+        .into_iter()
+        .filter_map(|entry| {
+            let child = entry.path().trim_matches('/');
+            // One level only: the browser shows the folders and files of this folder.
+            if !is_child(path, child) {
+                return None;
+            }
+            Some(item_of(child, entry.metadata()))
+        })
+        .collect();
+    items.sort_by(|a, b| {
+        b.folder
+            .cmp(&a.folder)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    // OpenDAL lists a folder in one answer; the file systems have no page cursor.
+    Ok(RemotePage { items, cursor: None })
+}
+
+/// The item at `id`, or `None` when it doesn't exist, as [`Files::stat`] returns it.
+async fn stat_with(operator: &Operator, id: &str) -> Result<Option<RemoteItem>> {
+    match operator.stat_with(id).await {
+        Ok(metadata) => Ok(Some(item_of(id, &metadata))),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(map_error(&error)),
+    }
+}
+
+/// The bytes of the item at `id`, as [`Files::read`] returns them.
+async fn read_with(operator: &Operator, id: &str) -> Result<Vec<u8>> {
+    Ok(operator
+        .read_with(id)
+        .await
+        .map_err(|error| map_error(&error))?
+        .to_vec())
 }
 
 /// Whether `child` is one level inside `folder`. `OpenDAL` lists everything under a path on some
@@ -349,6 +373,15 @@ mod tests {
         assert!(options.contains(&("access_key_id".to_owned(), "AKIA".to_owned())));
         assert!(options.contains(&("disable_config_load".to_owned(), "true".to_owned())));
 
+        let (scheme, options) = Files::new(Protocol::Ftp)
+            .options(&connect(
+                &json!({ "host": "ftp.acme.example", "port": "2121", "username": "acme", "root": "/in" }),
+                &json!({ "password": "hunter2" }),
+            ))
+            .unwrap();
+        assert_eq!(scheme, "ftp");
+        assert!(options.contains(&("endpoint".to_owned(), "ftp://ftp.acme.example:2121".to_owned())));
+
         let (scheme, _) = Files::new(Protocol::Webdav)
             .options(&connect(
                 &json!({ "url": "https://dav.acme.example", "username": "acme" }),
@@ -377,6 +410,125 @@ mod tests {
         assert!(!is_child("Campaigns", "Campaigns"));
         assert!(!is_child("Campaigns", "Other/front.jpg"));
         assert!(!is_child("Campaigns", "Campaigns2/front.jpg"));
+        assert!(!is_child("", ""));
+        assert!(!is_child("Campaigns", ""));
+    }
+
+    fn memory() -> Operator {
+        Operator::via_iter("memory", Vec::<(String, String)>::new()).unwrap()
+    }
+
+    #[test]
+    fn lists_one_level_with_folders_first() {
+        laravel::testing::__run(async {
+            let operator = memory();
+            operator.write("Campaigns/front.jpg", "JPEG").await.unwrap();
+            operator.write("Campaigns/2026/plan.pdf", "PDF").await.unwrap();
+            operator.write("alpha.jpg", "A").await.unwrap();
+            operator.write("Beta.jpg", "B").await.unwrap();
+            operator.write("A.jpg", "C").await.unwrap();
+            let page = list_with(&operator, None).await.unwrap();
+            let names: Vec<&str> = page.items.iter().map(|item| item.name.as_str()).collect();
+            assert_eq!(names, ["Campaigns", "A.jpg", "alpha.jpg", "Beta.jpg"]);
+            assert!(page.items[0].folder);
+            assert!(page.cursor.is_none());
+
+            let page = list_with(&operator, Some("Campaigns")).await.unwrap();
+            let names: Vec<&str> = page.items.iter().map(|item| item.name.as_str()).collect();
+            assert_eq!(names, ["2026", "front.jpg"]);
+        });
+    }
+
+    #[test]
+    fn stats_and_reads_items() {
+        laravel::testing::__run(async {
+            let operator = memory();
+            operator.write("alpha.jpg", "A").await.unwrap();
+            let item = stat_with(&operator, "alpha.jpg").await.unwrap().unwrap();
+            assert_eq!(item.name, "alpha.jpg");
+            assert_eq!(item.size, Some(1));
+            assert!(!item.folder);
+            assert!(stat_with(&operator, "missing.jpg").await.unwrap().is_none());
+            assert_eq!(read_with(&operator, "alpha.jpg").await.unwrap(), b"A");
+            assert!(read_with(&operator, "missing.jpg").await.is_err());
+        });
+    }
+
+    #[test]
+    fn a_permission_error_is_an_authentication_failure() {
+        let error = map_error(&OpenDalError::new(ErrorKind::PermissionDenied, "not allowed"));
+        assert!(matches!(error, Error::Unauthorized(_)), "{error}");
+        let error = map_error(&OpenDalError::new(ErrorKind::Unexpected, "boom"));
+        assert!(matches!(error, Error::Connector(_)), "{error}");
+    }
+
+    #[test]
+    fn the_connectors_need_their_settings() {
+        let empty = connect(&json!({}), &json!({}));
+        for files in [
+            Files::new(Protocol::Sftp),
+            Files::new(Protocol::Ftp),
+            Files::new(Protocol::Webdav),
+            Files::new(Protocol::S3),
+        ] {
+            assert!(laravel::testing::__run(files.list(&empty, None)).is_err());
+            assert!(laravel::testing::__run(files.stat(&empty, "a.jpg")).is_err());
+            assert!(laravel::testing::__run(files.read(&empty, "a.jpg")).is_err());
+        }
+    }
+
+    #[test]
+    fn an_item_without_an_etag_uses_its_time_and_size() {
+        let mut builder = opendal::MetadataBuilder::file(12);
+        builder.last_modified(opendal::raw::Timestamp::now());
+        let item = item_of("front.jpg", &builder.build());
+        assert!(item.version.as_deref().unwrap().ends_with(":12"), "{:?}", item.version);
+        assert!(item.modified.is_some());
+
+        let metadata = opendal::MetadataBuilder::dir().build();
+        let item = item_of("Campaigns", &metadata);
+        assert!(item.folder);
+        assert_eq!(item.size, None);
+        assert_eq!(item.version, None);
+    }
+
+    #[test]
+    fn every_file_system_connector_answers() {
+        laravel::testing::__run(async {
+            let empty = connect(&json!({}), &json!({}));
+            macro_rules! check {
+                ($type:ident) => {{
+                    let connector = $type::new();
+                    assert!(!<$type as Connector>::NAME.is_empty());
+                    assert_eq!(connector.identity(), Identity::Path);
+                    assert!(connector.list(&empty, None, None).await.is_err());
+                    assert!(connector.stat(&empty, "a.jpg").await.is_err());
+                    assert!(connector.read(&empty, "a.jpg").await.is_err());
+                }};
+            }
+            check!(Sftp);
+            check!(Ftp);
+            check!(Webdav);
+            check!(S3);
+            assert_ne!(Sftp::new().config_fields().len(), 0);
+            assert_ne!(Sftp::new().credential_fields().len(), 0);
+            assert_ne!(Webdav::new().config_fields().len(), 0);
+            assert_ne!(S3::new().config_fields().len(), 0);
+            assert_eq!(Sftp::NAME, "sftp");
+            assert_eq!(Ftp::NAME, "ftp");
+            assert_eq!(Webdav::NAME, "webdav");
+            assert_eq!(S3::NAME, "s3");
+        });
+    }
+
+    #[test]
+    fn a_sftp_operator_builds_without_connecting() {
+        let files = Files::new(Protocol::Sftp);
+        assert!(
+            files
+                .operator(&connect(&json!({ "host": "127.0.0.1" }), &json!({})))
+                .is_ok()
+        );
     }
 
     #[test]

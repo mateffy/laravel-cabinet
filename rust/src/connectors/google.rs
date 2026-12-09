@@ -290,7 +290,227 @@ fn item_of(file: &Value) -> Option<RemoteItem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laravel::http::client::{self, response};
     use serde_json::json;
+
+    fn connect() -> Connect {
+        Connect::for_test(&json!({ "access_token": "google-token" }))
+    }
+
+    #[test]
+    fn the_connector_describes_itself() {
+        let connector = Google::new();
+        assert!(connector.capabilities().thumbnails && connector.capabilities().changes);
+        assert_eq!(connector.feeds(), ["recent", "shared"]);
+        assert!(connector.oauth().is_some());
+        assert_eq!(connector.identity(), crate::connectors::Identity::Id);
+    }
+
+    #[test]
+    fn lists_a_folder_and_its_next_page() {
+        crate::test_support::in_app(async || {
+            let http = client::fake()
+                .with("pageToken=*", json!({ "files": [] }))
+                .with(
+                    "files?q=*",
+                    json!({
+                        "files": [
+                            { "id": "1AbC", "name": "front.jpg", "mimeType": "image/jpeg", "size": "25", "version": "42" },
+                            { "id": "1Dir", "name": "Campaigns", "mimeType": FOLDER, "version": "7" },
+                            { "id": "1Doc", "name": "Notes", "mimeType": "application/vnd.google-apps.document", "version": "9" }
+                        ],
+                        "nextPageToken": "NEXT"
+                    }),
+                );
+            let page = Google::new().list(&connect(), Some("folder-1"), None).await.unwrap();
+            assert_eq!(page.items.len(), 3);
+            assert_eq!(page.items[0].kind, Kind::Image);
+            assert!(page.items[1].folder);
+            assert_eq!(page.items[2].mime.as_deref(), Some("application/pdf"));
+            assert!(page.cursor.as_deref().unwrap().contains("pageToken=NEXT"));
+            http.assert_sent(|request| request.has_header("authorization", "Bearer google-token"));
+
+            let page = Google::new()
+                .list(&connect(), None, page.cursor.as_deref())
+                .await
+                .unwrap();
+            assert_eq!(page.items.len(), 0);
+            assert!(page.cursor.is_none());
+        });
+    }
+
+    #[test]
+    fn stats_a_file_and_treats_a_404_as_missing() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with(
+                "files/1AbC*",
+                json!({ "id": "1AbC", "name": "front.jpg", "mimeType": "image/jpeg", "size": "25", "version": "42" }),
+            );
+            let item = Google::new().stat(&connect(), "1AbC").await.unwrap().unwrap();
+            assert_eq!(item.name, "front.jpg");
+        });
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("files/1Gone*", response().status(404).json(json!({ "error": {} })));
+            assert!(Google::new().stat(&connect(), "1Gone").await.unwrap().is_none());
+        });
+    }
+
+    #[test]
+    fn reads_bytes_and_exports_native_files() {
+        crate::test_support::in_app(async || {
+            let http = client::fake()
+                .with(
+                    "fields=mimeType*",
+                    json!({ "mimeType": "application/vnd.google-apps.document" }),
+                )
+                .with("export*", response().body(b"PDF".to_vec()));
+            assert_eq!(Google::new().read(&connect(), "1Doc").await.unwrap(), b"PDF");
+            http.assert_sent(|request| request.url().contains("/export?mimeType=application%2Fpdf"));
+        });
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with("fields=mimeType*", json!({ "mimeType": "application/pdf" }))
+                .with("alt=media*", response().body(b"BYTES".to_vec()));
+            assert_eq!(Google::new().read(&connect(), "1AbC").await.unwrap(), b"BYTES");
+        });
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with("fields=mimeType*", response().status(404).json(json!({ "error": {} })))
+                .with("alt=media*", response().body(b"BYTES".to_vec()));
+            assert_eq!(Google::new().read(&connect(), "1Gone").await.unwrap(), b"BYTES");
+        });
+        assert_eq!(export_mime("application/vnd.google-apps.drawing"), Some("image/png"));
+    }
+
+    #[test]
+    fn makes_thumbnails_with_clamped_sizes() {
+        crate::test_support::in_app(async || {
+            let http = client::fake().with("thumbnail*", response().body(b"PNG".to_vec()));
+            let connector = Google::new();
+            let connect = connect();
+            assert_eq!(
+                connector.thumbnail(&connect, "1AbC", None).await.unwrap().unwrap(),
+                b"PNG"
+            );
+            assert_eq!(
+                connector.thumbnail(&connect, "1AbC", Some(1)).await.unwrap().unwrap(),
+                b"PNG"
+            );
+            assert_eq!(
+                connector
+                    .thumbnail(&connect, "1AbC", Some(5000))
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                b"PNG"
+            );
+            let sent = http.sent();
+            assert!(sent[0].url().contains("sz=w200"), "{}", sent[0].url());
+            assert!(sent[1].url().contains("sz=w16"), "{}", sent[1].url());
+            assert!(sent[2].url().contains("sz=w2048"), "{}", sent[2].url());
+        });
+    }
+
+    #[test]
+    fn reads_the_change_feed_over_http() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with("changes/startPageToken", json!({ "startPageToken": "10" }))
+                .with("pageToken=11*", json!({ "changes": [], "newStartPageToken": "12" }))
+                .with(
+                    "pageToken=10*",
+                    json!({
+                        "changes": [
+                            { "fileId": "1Gone", "removed": true },
+                            { "removed": true },
+                            { "fileId": "1AbC", "file": { "id": "1AbC", "name": "front.jpg", "mimeType": "image/jpeg", "version": "42" } },
+                            { "fileId": "1Dir", "file": { "id": "1Dir", "name": "Campaigns", "mimeType": FOLDER, "version": "7" } }
+                        ],
+                        "nextPageToken": "11"
+                    }),
+                );
+            let changes = Google::new().changes(&connect(), None).await.unwrap().unwrap();
+            assert_eq!(changes.deleted, ["1Gone"]);
+            assert_eq!(changes.changed.len(), 1);
+            assert_eq!(changes.changed[0].id, "1AbC");
+            assert_eq!(changes.cursor.as_deref(), Some("12"));
+        });
+    }
+
+    #[test]
+    fn a_change_feed_without_a_start_token_fails() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("changes/startPageToken", json!({}));
+            let error = Google::new().changes(&connect(), None).await.unwrap_err();
+            assert!(matches!(error, Error::Connector(_)), "{error}");
+        });
+    }
+
+    #[test]
+    fn a_cursor_skips_the_start_page() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("pageToken=10*", json!({ "changes": [], "newStartPageToken": "12" }));
+            let changes = Google::new().changes(&connect(), Some("10")).await.unwrap().unwrap();
+            assert_eq!(changes.cursor.as_deref(), Some("12"));
+        });
+    }
+
+    #[test]
+    fn feeds_the_recent_and_shared_files_and_searches() {
+        crate::test_support::in_app(async || {
+            let http = client::fake()
+                .with("pageToken=*", json!({ "files": [] }))
+                .with(
+                    "orderBy=modifiedTime*",
+                    json!({ "files": [{ "id": "1New", "name": "new.jpg", "mimeType": "image/jpeg" }] }),
+                )
+                .with(
+                    "q=sharedWithMe*",
+                    json!({ "files": [{ "id": "1Share", "name": "share.jpg", "mimeType": "image/jpeg" }] }),
+                )
+                .with(
+                    "name+contains*",
+                    json!({ "files": [{ "id": "1Found", "name": "found.jpg", "mimeType": "image/jpeg" }] }),
+                );
+            let connector = Google::new();
+            let connect = connect();
+            let recent = connector.feed(&connect, "recent", None).await.unwrap().unwrap();
+            assert_eq!(recent.items[0].id, "1New");
+            let shared = connector.feed(&connect, "shared", None).await.unwrap().unwrap();
+            assert_eq!(shared.items[0].id, "1Share");
+            assert!(connector.feed(&connect, "unknown", None).await.unwrap().is_none());
+            let page = connector
+                .feed(
+                    &connect,
+                    "recent",
+                    Some("https://www.googleapis.com/drive/v3/files?pageToken=OLD"),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(page.items.len(), 0);
+            let found = connector.search(&connect, "front'jpg", None).await.unwrap().unwrap();
+            assert_eq!(found.items[0].id, "1Found");
+            http.assert_sent(|request| request.url().contains("name+contains+%27front%5C%27jpg%27"));
+        });
+    }
+
+    #[test]
+    fn a_search_cursor_asks_the_next_page() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("pageToken=OLD*", json!({ "files": [] }));
+            let page = Google::new()
+                .search(
+                    &connect(),
+                    "x",
+                    Some("https://www.googleapis.com/drive/v3/files?pageToken=OLD"),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(page.items.len(), 0);
+        });
+    }
 
     #[test]
     fn a_drive_file_carries_its_version() {

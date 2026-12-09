@@ -114,3 +114,34 @@ pub use laravel_cabinet_macros::References;
 
 /// The time format of entries and references.
 pub(crate) type Timestamp = laravel::time::Timestamp;
+
+/// Helpers for the crate's own tests.
+#[cfg(test)]
+pub(crate) mod test_support {
+    /// Runs `callback` in a fresh application with cabinet's tables and no HTTP routes.
+    pub(crate) fn in_app<T>(callback: impl AsyncFnOnce() -> T) -> T {
+        in_app_with([], callback)
+    }
+
+    /// As [`in_app`], with extra environment variables.
+    pub(crate) fn in_app_with<T>(
+        envs: impl IntoIterator<Item = (&'static str, &'static str)>,
+        callback: impl AsyncFnOnce() -> T,
+    ) -> T {
+        laravel::testing::__run(app(envs).scope(callback))
+    }
+
+    /// An application with the crate's migrations run, for the tests that need a database.
+    fn app(envs: impl IntoIterator<Item = (&'static str, &'static str)>) -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("DATABASE_URL", "sqlite::memory:")
+            .with_env("CABINET_ROUTES", "false")
+            .with_envs(envs)
+            .with_providers(|providers| {
+                providers.add(crate::CabinetServiceProvider::new());
+            })
+            .refresh_database()
+            .create()
+    }
+}

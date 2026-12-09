@@ -116,3 +116,38 @@ impl<S: Source> DynSource for S {
 }
 
 pub(crate) type SharedSource = Arc<dyn DynSource>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug)]
+    struct Thing;
+
+    impl Source for Thing {
+        const NAME: &'static str = "thing";
+
+        fn kind(&self, _: &str) -> Kind {
+            Kind::Other
+        }
+
+        fn preview(&self, _: &str, _: &ExternalInfo) -> Preview {
+            Preview::None
+        }
+    }
+
+    #[test]
+    fn a_source_with_the_defaults() {
+        assert_eq!(<Thing as Source>::parse(&Thing, "https://example.com"), None);
+        assert!(<Thing as Source>::is_valid_id(&Thing, "abc"));
+        assert!(!<Thing as Source>::is_valid_id(&Thing, ""));
+        assert!(!<Thing as Source>::is_valid_id(&Thing, &"a".repeat(513)));
+        assert_eq!(<Thing as Source>::kind(&Thing, "x"), Kind::Other);
+        assert_eq!(
+            <Thing as Source>::preview(&Thing, "x", &ExternalInfo::default()),
+            Preview::None
+        );
+        let resolved = laravel::testing::__run(<Thing as Source>::resolve(&Thing, "x")).unwrap();
+        assert_eq!(resolved, ExternalInfo::default());
+    }
+}

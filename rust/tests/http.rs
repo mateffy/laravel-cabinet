@@ -403,3 +403,56 @@ async fn the_app_does_not_start_with_variants_it_does_not_know() {
         "{error}"
     );
 }
+
+#[laravel::test(app = common::create)]
+async fn files_only_have_contents_and_variants(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let contract = common::Contract { id: 7 };
+    let record = ACME.folder().add_record(&contract).await?;
+    for route in ["content", "download"] {
+        app.get(format!("/cabinet/entries/{}/{route}", record.id))
+            .await
+            .assert_not_found();
+    }
+    app.get(format!("/cabinet/entries/{}/variants/thumb", record.id))
+        .await
+        .assert_redirect_to("/contracts/7");
+
+    // A file that isn't an image falls back to its original.
+    let pdf = ACME.files(ContactFolder::Documents).add_bytes("offer.pdf", PDF).await?;
+    app.get(format!("/cabinet/entries/{}/variants/thumb", pdf.id))
+        .await
+        .assert_redirect();
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_link_without_a_thumbnail_has_no_variants(app: Application) -> laravel::Result<()> {
+    let link = ACME.folder().add_url("https://example.com/page").await?;
+    app.get(format!("/cabinet/entries/{}/variants/thumb", link.id))
+        .await
+        .assert_redirect_to("https://example.com/page");
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_move_and_duplicate_actions_take_a_folder(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let documents = ACME.files(ContactFolder::Documents);
+    let file = documents.add_bytes("a.txt", "a").await?;
+    let archive = documents.create("archive").await?;
+    let path = archive.path().as_str().to_owned();
+    app.post("/cabinet/actions/move")
+        .json(json!({ "entries": [file.id], "input": { "folder": path } }))
+        .await
+        .assert_ok()
+        .assert_json_path("entries.0.folder", path.clone());
+    assert_eq!(cabinet::Entry::find_or_fail(&file.id).await?.folder.as_str(), path);
+    app.post("/cabinet/actions/duplicate")
+        .json(json!({ "entries": [file.id], "input": { "folder": path } }))
+        .await
+        .assert_ok()
+        .assert_json_count_at("entries", 1);
+    assert_eq!(archive.entries().await?.len(), 2);
+    Ok(())
+}

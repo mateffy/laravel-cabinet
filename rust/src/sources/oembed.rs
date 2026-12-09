@@ -57,3 +57,78 @@ fn seconds(duration: f64) -> Option<u32> {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use laravel::http::client::{self, response};
+    use serde_json::json;
+
+    #[test]
+    fn only_https_endpoints_are_asked() {
+        crate::test_support::in_app(async || {
+            let http = client::fake();
+            let found = fetch("http://example.test/oembed", "https://example.test/v".to_owned())
+                .await
+                .unwrap();
+            assert_eq!(found, ExternalInfo::default());
+            http.assert_nothing_sent();
+        });
+    }
+
+    #[test]
+    fn a_valid_answer_is_read() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with(
+                "example.test/oembed*",
+                json!({
+                    "title": "A video",
+                    "author_name": "Acme",
+                    "thumbnail_url": "https://cdn.example/t.jpg",
+                    "duration": 61.6
+                }),
+            );
+            let found = fetch("https://example.test/oembed", "https://example.test/v".to_owned())
+                .await
+                .unwrap();
+            assert_eq!(found.title.as_deref(), Some("A video"));
+            assert_eq!(found.author.as_deref(), Some("Acme"));
+            assert_eq!(found.thumbnail.as_deref(), Some("https://cdn.example/t.jpg"));
+            assert_eq!(found.duration, Some(62));
+            assert_eq!(found.url.as_deref(), Some("https://example.test/v"));
+        });
+    }
+
+    #[test]
+    fn a_failed_or_odd_answer_is_empty() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with("example.test/500*", response().status(500))
+                .with("example.test/text*", "not json")
+                .with(
+                    "example.test/thumbnail*",
+                    json!({ "thumbnail_url": "http://insecure.example/t.jpg", "duration": -1 }),
+                )
+                .with("example.test/down*", client::failed_connection());
+            for endpoint in ["500", "text", "thumbnail", "down"] {
+                let found = fetch(
+                    &format!("https://example.test/{endpoint}"),
+                    format!("https://example.test/{endpoint}"),
+                )
+                .await
+                .unwrap();
+                assert_eq!(found.thumbnail, None, "{endpoint}");
+                assert_eq!(found.duration, None, "{endpoint}");
+            }
+        });
+    }
+
+    #[test]
+    fn durations_are_rounded_and_bounded() {
+        assert_eq!(seconds(0.0), Some(0));
+        assert_eq!(seconds(1.5), Some(2));
+        assert_eq!(seconds(f64::NAN), None);
+        assert_eq!(seconds(-1.0), None);
+        assert_eq!(seconds(f64::from(u32::MAX)), None);
+    }
+}

@@ -245,6 +245,7 @@ async fn recall_path(connect: &Connect, path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laravel::http::client::{self, response};
     use serde_json::json;
 
     #[test]
@@ -279,5 +280,194 @@ mod tests {
         assert!(page.items[0].folder);
         assert_eq!(page.cursor.as_deref(), Some("AAExample"));
         assert_eq!(item_of(&body["entries"][0]).unwrap().id, "id:dir");
+    }
+
+    fn connect() -> Connect {
+        Connect::for_test(&json!({ "access_token": "dbx-token" }))
+    }
+
+    #[test]
+    fn the_connector_describes_itself() {
+        let connector = Dropbox::new();
+        assert!(connector.capabilities().thumbnails && connector.capabilities().changes);
+        assert!(connector.feeds().is_empty() && !connector.capabilities().search);
+        assert!(connector.oauth().is_some());
+    }
+
+    #[test]
+    fn lists_a_folder_over_http_and_remembers_its_paths() {
+        crate::test_support::in_app(async || {
+            let http = client::fake()
+                .with(
+                    "list_folder/continue",
+                    json!({ "entries": [], "cursor": "AAExample", "has_more": false }),
+                )
+                .with(
+                    "files/list_folder",
+                    json!({
+                        "entries": [
+                            { ".tag": "folder", "id": "id:dir", "name": "Campaigns", "path_lower": "/campaigns" },
+                            { ".tag": "file", "id": "id:file", "name": "front.jpg", "path_lower": "/campaigns/front.jpg",
+                              "size": 2_516_582, "rev": "015abc", "server_modified": "2026-12-10T09:00:00Z" }
+                        ],
+                        "cursor": "AAExample",
+                        "has_more": true
+                    }),
+                );
+            let connect = connect();
+            let page = Dropbox::new().list(&connect, Some("/Campaigns"), None).await.unwrap();
+            assert_eq!(page.items.len(), 2);
+            assert!(page.items[0].folder);
+            assert_eq!(page.items[1].version.as_deref(), Some("015abc"));
+            assert_eq!(page.cursor.as_deref(), Some("AAExample"));
+            http.assert_sent(|request| request.has_header("authorization", "Bearer dbx-token"));
+
+            let page = Dropbox::new().list(&connect, None, Some("AAExample")).await.unwrap();
+            assert_eq!(page.items.len(), 0);
+            assert!(page.cursor.is_none());
+            assert!(
+                http.sent()
+                    .iter()
+                    .any(|request| request.url().contains("list_folder/continue"))
+            );
+        });
+    }
+
+    #[test]
+    fn stats_an_item_over_http() {
+        crate::test_support::in_app(async || {
+            let http = client::fake().with(
+                "files/get_metadata",
+                json!({ ".tag": "file", "id": "id:file", "name": "front.jpg", "path_lower": "/front.jpg" }),
+            );
+            let item = Dropbox::new().stat(&connect(), "id:file").await.unwrap().unwrap();
+            assert_eq!(item.name, "front.jpg");
+            assert_eq!(item.kind, Kind::Image);
+            http.assert_sent(|request| request.has_header("authorization", "Bearer dbx-token"));
+        });
+    }
+
+    #[test]
+    fn a_409_from_stat_is_a_missing_item() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("files/get_metadata", response().status(409).body("{\"error\":{}}"));
+            assert!(Dropbox::new().stat(&connect(), "id:gone").await.unwrap().is_none());
+        });
+    }
+
+    #[test]
+    fn downloads_bytes_over_http() {
+        crate::test_support::in_app(async || {
+            let http = client::fake().with("files/download", response().body(b"BYTES".to_vec()));
+            assert_eq!(Dropbox::new().read(&connect(), "id:file").await.unwrap(), b"BYTES");
+            http.assert_sent(|request| request.has_header("dropbox-api-arg", "{\"path\":\"id:file\"}"));
+        });
+    }
+
+    #[test]
+    fn makes_thumbnails_at_every_size() {
+        crate::test_support::in_app(async || {
+            let http = client::fake().with("get_thumbnail_v2", response().body(b"JPEG".to_vec()));
+            let connector = Dropbox::new();
+            let connect = connect();
+            for size in [
+                None,
+                Some(1),
+                Some(48),
+                Some(100),
+                Some(200),
+                Some(400),
+                Some(600),
+                Some(800),
+                Some(2000),
+            ] {
+                assert_eq!(
+                    connector.thumbnail(&connect, "id:file", size).await.unwrap().unwrap(),
+                    b"JPEG"
+                );
+            }
+            http.assert_sent_count(9);
+        });
+    }
+
+    #[test]
+    fn reads_the_change_feed_over_http() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with("list_folder/continue", json!({ "entries": [], "cursor": "CURSOR2" }))
+                .with(
+                    "files/list_folder",
+                    json!({
+                        "entries": [
+                            { ".tag": "file", "id": "id:file", "name": "front.jpg", "path_lower": "/campaigns/front.jpg" },
+                            { ".tag": "deleted", "path_lower": "/campaigns/front.jpg" },
+                            { ".tag": "deleted", "path_lower": "/never-seen.jpg" },
+                            { ".tag": "folder", "id": "id:dir", "name": "Campaigns", "path_lower": "/campaigns" },
+                            { ".tag": "file", "id": "id:new", "name": "new.jpg", "path_lower": "/new.jpg" },
+                            { ".tag": "file" }
+                        ],
+                        "cursor": "CURSOR1"
+                    }),
+                );
+            let connect = connect();
+            // A listing remembers the paths, so a deletion can name the item by its path.
+            Dropbox::new().list(&connect, None, None).await.unwrap();
+
+            let changes = Dropbox::new().changes(&connect, None).await.unwrap().unwrap();
+            assert_eq!(changes.deleted, ["id:file"]);
+            assert_eq!(changes.changed.len(), 2);
+            assert_eq!(changes.cursor.as_deref(), Some("CURSOR1"));
+
+            let changes = Dropbox::new()
+                .changes(&connect, Some("CURSOR1"))
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(changes.changed.is_empty() && changes.deleted.is_empty());
+            assert_eq!(changes.cursor.as_deref(), Some("CURSOR2"));
+        });
+    }
+
+    #[test]
+    fn refreshes_an_expired_access_token() {
+        crate::test_support::in_app(async || {
+            let http = client::fake()
+                .with(
+                    "oauth2/token",
+                    response().json(json!({ "access_token": "fresh", "expires_in": 3600 })),
+                )
+                .with("files/list_folder", json!({ "entries": [] }));
+            let connect = Connect::for_test(&json!({
+                "access_token": "stale",
+                "refresh_token": "refresh",
+                "expires_at": 0
+            }));
+            let page = Dropbox::new().list(&connect, None, None).await.unwrap();
+            assert_eq!(page.items.len(), 0);
+            let credentials = connect.credentials();
+            assert_eq!(credentials["access_token"], "fresh");
+            assert_eq!(credentials["refresh_token"], "refresh");
+            http.assert_sent(|request| request.url().contains("oauth2/token"));
+        });
+    }
+
+    #[test]
+    fn a_connection_without_a_refresh_token_cannot_call_the_api() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake();
+            let connect = Connect::for_test(&json!({ "access_token": "stale", "expires_at": 0 }));
+            let error = Dropbox::new().list(&connect, None, None).await.unwrap_err();
+            assert!(matches!(error, crate::Error::Unauthorized(_)), "{error}");
+        });
+    }
+
+    #[test]
+    fn a_refresh_without_an_access_token_is_unauthorized() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("oauth2/token", response().json(json!({ "expires_in": 3600 })));
+            let connect = Connect::for_test(&json!({ "refresh_token": "refresh" }));
+            let error = Dropbox::new().list(&connect, None, None).await.unwrap_err();
+            assert!(matches!(error, crate::Error::Unauthorized(_)), "{error}");
+        });
     }
 }

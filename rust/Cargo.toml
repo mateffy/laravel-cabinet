@@ -76,6 +76,12 @@ opendal = { version = "0.60", default-features = false, optional = true, feature
 # The test database's driver comes from the features: `--features postgres` or `--features mysql`.
 laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+# The in-memory service, for the file-system connector tests.
+opendal = { version = "0.60", default-features = false, features = [
+    "auto-register-services",
+    "executors-tokio",
+    "services-memory",
+] }
 
 [lints]
 workspace = true

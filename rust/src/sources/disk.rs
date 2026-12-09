@@ -44,3 +44,26 @@ impl Source for Record {
         Preview::None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_built_in_sources_only_describe_their_items() {
+        assert_eq!(Disk::NAME, "disk");
+        assert_eq!(Disk.kind("x"), Kind::Other);
+        assert_eq!(Record::NAME, "record");
+        assert_eq!(Record.kind("x"), Kind::Record);
+        assert!(!<Disk as Source>::is_valid_id(&Disk, "x"));
+        assert!(!<Record as Source>::is_valid_id(&Record, "x"));
+        assert_eq!(
+            <Disk as Source>::preview(&Disk, "x", &ExternalInfo::default()),
+            Preview::None
+        );
+        assert_eq!(
+            <Record as Source>::preview(&Record, "x", &ExternalInfo::default()),
+            Preview::None
+        );
+    }
+}

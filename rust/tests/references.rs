@@ -153,3 +153,25 @@ async fn clean_removes_the_references_of_models_that_are_gone(app: Application) 
     assert_eq!(left, ["5"]);
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_role_of_nothing_has_no_first_url(_app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let listing = Listing { id: 1 };
+    assert!(
+        listing
+            .references(ListingRef::Cover)
+            .first_url(common::Variant::Thumb)
+            .await?
+            .is_none()
+    );
+    let cover = image("cover.png").await?;
+    listing.references(ListingRef::Cover).attach(&cover).await?;
+    let url = listing
+        .references(ListingRef::Cover)
+        .first_url(common::Variant::Thumb)
+        .await?
+        .unwrap();
+    assert_eq!(url, format!("/cabinet/entries/{}/variants/thumb", cover.id));
+    Ok(())
+}

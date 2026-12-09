@@ -211,3 +211,99 @@ async fn paths_inside_a_folder_match_case_and_underscores_exactly(_app: Applicat
     assert!(Folder::parse("docs/inner")?.list().await.is_ok());
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn folders_report_their_rules_and_checks(_app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let documents = ACME.files(ContactFolder::Documents);
+    assert!(
+        documents
+            .rules()
+            .await?
+            .allows(cabinet::Kind::Pdf, "disk", Some(10))
+            .is_ok()
+    );
+    assert!(documents.check(cabinet::Kind::Pdf, "disk", Some(10)).await.is_ok());
+    assert!(documents.check(cabinet::Kind::Audio, "disk", None).await.is_err());
+    assert!(documents.is_fixed().await?);
+    assert!(!documents.create("reports").await?.is_fixed().await?);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn moving_and_renaming_check_the_paths(_app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let first = Folder::root().create("first").await?;
+    let second = Folder::root().create("second").await?;
+
+    // Renaming to the same name changes nothing.
+    let mut same = first.clone();
+    same.rename("first").await?;
+
+    // A folder that doesn't exist can't move.
+    let mut missing = Folder::parse("missing")?;
+    assert!(matches!(missing.rename("renamed").await, Err(Error::FolderNotFound(_))));
+
+    // A name that another folder has is a conflict.
+    let mut conflict = second.clone();
+    assert!(matches!(conflict.rename("first").await, Err(Error::Conflict(_))));
+
+    // A folder can't move into itself.
+    let mut itself = first.clone();
+    assert!(matches!(
+        itself.move_to(&path("first/inner")).await,
+        Err(Error::Conflict(_))
+    ));
+
+    // The contents must still be accepted where the folder goes.
+    let images = ACME.files(ContactFolder::Images);
+    let album = images.create("album").await?;
+    album.add_bytes("photo.png", png(4, 4)).await?;
+    let mut album = album;
+    let videos = ACME.files(ContactFolder::Videos).path().clone();
+    assert!(matches!(
+        album.move_to(&videos).await,
+        Err(Error::Rejected(message)) if message.contains("photo.png")
+    ));
+
+    // Clearing a folder removes its entries but keeps its folders.
+    let kept = album.create("inner").await?;
+    album.add_bytes("other.png", png(4, 4)).await?;
+    album.clear().await?;
+    assert_eq!(album.entries().await?.len(), 0);
+    assert!(kept.list().await.is_ok());
+
+    // Clear recursively, also at the root.
+    album.clear_recursive().await?;
+    assert_eq!(album.entries().await?.len(), 0);
+    assert!(
+        Folder::parse("crm/contacts/1/images/album/inner")?
+            .list()
+            .await
+            .is_err()
+    );
+    Folder::root().clear_recursive().await?;
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_folder_of_a_model_and_cleaned_entry_names(_app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    assert_eq!(
+        cabinet::folder::of::<common::Contact>("1").path().as_str(),
+        "crm/contacts/1"
+    );
+    let folder = Folder::root().create("names").await?;
+    let entry = folder.add_bytes("a/b\u{0}.txt", "text").await?;
+    assert_eq!(entry.name, "b.txt");
+    assert!(
+        folder
+            .add(cabinet::Contents::Record {
+                kind: "nope".to_owned(),
+                key: "1".to_owned()
+            })
+            .await
+            .is_err()
+    );
+    Ok(())
+}

@@ -129,6 +129,33 @@ mod tests {
         assert!(decrypt_with(&key_from("other"), &bytes).is_err());
     }
 
+    #[test]
+    fn a_stored_value_must_be_in_the_format() {
+        let key = key_from("base64:YmFzZTY0IGtleQ==");
+        assert!(decrypt("nope").is_err());
+        assert!(decrypt("cabinet1:!!!").is_err());
+        assert!(decrypt_with(&key, &[0; 12]).is_err());
+
+        let cipher = cipher(&key).unwrap();
+        let nonce = nonce_of(&[7; 12]).unwrap();
+        for plaintext in [&b"[]"[..], &b"not json"[..]] {
+            let sealed = cipher.encrypt(&nonce, plaintext).unwrap();
+            let mut bytes = vec![7; 12];
+            bytes.extend_from_slice(&sealed);
+            assert!(decrypt_with(&key, &bytes).is_err(), "{plaintext:?}");
+        }
+    }
+
+    #[test]
+    fn a_key_needs_the_app_key() {
+        let app = laravel::Application::configure()
+            .replace_env(laravel::config::Env::default())
+            .create();
+        laravel::testing::__run(app.scope(async || {
+            assert!(key().is_err());
+        }));
+    }
+
     /// The conformance file of section 9.8: a fixed `APP_KEY`, a fixed nonce, a plaintext record,
     /// and the stored text. The PHP package decrypts the same file, so the shape does not change.
     #[test]

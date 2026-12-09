@@ -535,3 +535,29 @@ pub(crate) async fn clean(dry_run: bool) -> Result<Vec<(String, String)>> {
     }
     Ok(gone)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_role_takes_its_builders() {
+        let role = Role::one()
+            .accepts([Kind::Image])
+            .source::<crate::sources::Disk>()
+            .source_name("youtube")
+            .max_megabytes(2)
+            .max(5)
+            .on_delete(OnDelete::Restrict);
+        assert!(role.one);
+        assert_eq!(role.max, Some(5));
+        assert_eq!(role.rules.accepts, [Kind::Image]);
+        assert!(role.rules.sources.contains(&"disk".to_owned()));
+        assert!(role.rules.sources.contains(&"youtube".to_owned()));
+        assert_eq!(role.rules.max_bytes, Some(2 * 1024 * 1024));
+        assert_eq!(role.on_delete, OnDelete::Restrict);
+        assert_eq!(role.limit(), Some(1));
+        assert_eq!(Role::many().max(5).limit(), Some(5));
+        assert_eq!(Role::many().limit(), None);
+    }
+}

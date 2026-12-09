@@ -212,3 +212,32 @@ pub(crate) fn definitions<V: Variants>() -> Vec<VariantDef> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_can_have_no_variants() {
+        assert_eq!(NoVariants::all().len(), 0);
+        assert!(NoVariants::from_name("thumb").is_none());
+        assert_eq!(definitions::<NoVariants>().len(), 0);
+    }
+
+    #[test]
+    fn formats_name_themselves() {
+        for (format, extension, mime) in [
+            (Format::Webp, "webp", "image/webp"),
+            (Format::Jpeg, "jpg", "image/jpeg"),
+            (Format::Png, "png", "image/png"),
+            (Format::Avif, "avif", "image/avif"),
+        ] {
+            assert_eq!(format.extension(), extension);
+            assert_eq!(format.mime(), mime);
+            assert_eq!(Format::of_mime(mime), Some(format));
+        }
+        assert_eq!(Format::of_mime("IMAGE/PNG"), None);
+        assert_eq!(Format::of_mime("image/jpg"), Some(Format::Jpeg));
+        assert_eq!(Format::of_mime("text/plain; charset=utf-8"), None);
+    }
+}

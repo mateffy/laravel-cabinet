@@ -1,5 +1,5 @@
 use cabinet::sources::{Disk, Vimeo, YouTube};
-use cabinet::{Folders, HasFolder, Variants};
+use cabinet::{Folders, HasFolder, HasReferences, Placeable, Variants};
 use laravel::model::model;
 use laravel::time::Timestamp;
 
@@ -46,6 +46,42 @@ pub enum SharedFolder {
     #[folder("playlists", accepts = [Audio, Link])]
     Playlists,
     Templates,
+}
+
+/// The roles of a contact, for the end-to-end test of the reference API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::References)]
+pub enum ContactRef {
+    #[reference("logo", one, accepts = [Image])]
+    Logo,
+    #[reference("contract", one, accepts = [Pdf], on_delete = Restrict)]
+    Contract,
+}
+
+impl HasReferences for Contact {
+    type References = ContactRef;
+}
+
+impl Placeable for Contact {
+    const TYPE: &'static str = "contact";
+
+    fn record_key(&self) -> String {
+        self.id.to_string()
+    }
+
+    fn record_title(&self) -> String {
+        self.name.clone()
+    }
+
+    fn record_url(&self) -> Option<String> {
+        Some(format!("/contacts/{}", self.id))
+    }
+
+    async fn find_record(key: &str) -> laravel::Result<Option<Self>> {
+        match key.parse::<i64>() {
+            Ok(id) => Contact::find(id).await,
+            Err(_) => Ok(None),
+        }
+    }
 }
 
 impl HasFolder for Contact {

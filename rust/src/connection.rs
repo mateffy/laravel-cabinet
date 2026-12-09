@@ -575,3 +575,112 @@ async fn query(condition: Condition) -> Result<Vec<Connection>> {
         .await?;
     Ok(rows.into_iter().map(Connection::from).collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Kind;
+    use serde_json::json;
+
+    fn new(name: &str, mount: &str) -> NewConnection {
+        NewConnection {
+            connector: "graph".to_owned(),
+            name: name.to_owned(),
+            mount: mount.to_owned(),
+            owner: None,
+            config: Map::new(),
+            credentials: json!({ "access_token": "token" })
+                .as_object()
+                .cloned()
+                .unwrap_or_default(),
+            rules: None,
+            policy: SyncPolicy::default(),
+        }
+    }
+
+    #[test]
+    fn a_connection_keeps_its_owner_and_credentials() {
+        crate::test_support::in_app(async || {
+            let created = Connection::create(NewConnection {
+                owner: Some(("user".to_owned(), "7".to_owned())),
+                rules: Some(Rules::new().accepts([Kind::Image])),
+                ..new(" Marketing ", "connections/marketing")
+            })
+            .await
+            .unwrap();
+            assert_eq!(created.name, "Marketing");
+            assert_eq!(created.owner, Some(("user".to_owned(), "7".to_owned())));
+            assert!(!format!("{created:?}").contains("token"));
+
+            let mut connection = Connection::find_or_fail(&created.id).await.unwrap();
+            connection
+                .set_credentials(json!({ "access_token": "new" }).as_object().cloned().unwrap())
+                .await
+                .unwrap();
+            assert_eq!(
+                Connection::find_or_fail(&created.id)
+                    .await
+                    .unwrap()
+                    .credentials
+                    .unwrap()["access_token"],
+                "new"
+            );
+
+            table(CONNECTIONS)
+                .filter(col("id").eq(created.id.as_str()))
+                .update(values! { state: "disconnected" })
+                .await
+                .unwrap();
+            let disconnected = Connection::find_or_fail(&created.id).await.unwrap();
+            assert_eq!(disconnected.state, ConnectionState::Disconnected);
+            assert_eq!(disconnected.state.as_str(), "disconnected");
+            assert!(matches!(
+                Connection::find_or_fail("missing").await,
+                Err(Error::ConnectionNotFound(_))
+            ));
+        });
+    }
+
+    #[test]
+    fn the_rules_of_a_mount_narrow_by_the_folders_inside_it() {
+        crate::test_support::in_app(async || {
+            let connection = Connection::create(NewConnection {
+                rules: Some(Rules::new().accepts([Kind::Image, Kind::Pdf])),
+                ..new("Rules", "connections/rules")
+            })
+            .await
+            .unwrap();
+            assert_eq!(
+                connection.rules_at(&FolderPath::root()).await.unwrap().accepts,
+                [Kind::Image, Kind::Pdf]
+            );
+            assert_eq!(connection.name, "Rules");
+        });
+    }
+
+    #[test]
+    fn a_connection_is_refused_without_a_name_or_a_mount() {
+        crate::test_support::in_app(async || {
+            let error = Connection::create(new("", "connections/a")).await.unwrap_err();
+            assert!(
+                matches!(&error, Error::Rejected(message) if message.contains("name")),
+                "{error}"
+            );
+            let error = Connection::create(new("A", "")).await.unwrap_err();
+            assert!(
+                matches!(&error, Error::Rejected(message) if message.contains("root")),
+                "{error}"
+            );
+            let error = Connection::create(NewConnection {
+                credentials: Map::new(),
+                ..new("A", "connections/a")
+            })
+            .await
+            .unwrap_err();
+            assert!(
+                matches!(&error, Error::Rejected(message) if message.contains("connect")),
+                "{error}"
+            );
+        });
+    }
+}

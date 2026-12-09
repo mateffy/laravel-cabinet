@@ -122,3 +122,35 @@ from_laravel!(
     serde_json::Error,
     std::io::Error,
 );
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wrapped_laravel_error_keeps_its_status() {
+        let error = Error::from(laravel::Error::msg("id is required"));
+        assert!(matches!(&error, Error::Laravel(_)));
+        let error: laravel::Error = error.into_laravel();
+        assert!(error.to_string().contains("id is required"));
+        let error = Error::Rejected("no".to_owned());
+        assert_eq!(
+            error.into_laravel().status(),
+            laravel::http::StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(reject("no").to_string(), "no");
+        assert!(
+            Error::invalid_path("a//b", "empty segment")
+                .to_string()
+                .contains("a//b")
+        );
+    }
+
+    #[test]
+    fn common_errors_become_cabinet_errors() {
+        let error = Error::from(serde_json::Error::io(std::io::Error::other("boom")));
+        assert!(matches!(error, Error::Laravel(_)));
+        let error = Error::from(std::io::Error::other("boom"));
+        assert!(matches!(error, Error::Laravel(_)));
+    }
+}

@@ -428,3 +428,191 @@ async fn check_schema() -> laravel::Result<()> {
         result => result.map_err(crate::Error::into_laravel),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Preview;
+    use crate::sources::ExternalInfo;
+    use laravel::config::Env;
+    use laravel::config::filesystems::Filesystems;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    enum Empty {}
+
+    impl Folders for Empty {
+        fn all() -> &'static [Self] {
+            &[]
+        }
+
+        fn segment(self) -> &'static str {
+            match self {}
+        }
+
+        fn label(self) -> &'static str {
+            match self {}
+        }
+
+        fn rules(self) -> crate::Rules {
+            match self {}
+        }
+    }
+
+    #[derive(Debug)]
+    struct NewSource;
+
+    impl Source for NewSource {
+        const NAME: &'static str = "new-source";
+
+        fn kind(&self, _: &str) -> Kind {
+            Kind::Other
+        }
+
+        fn preview(&self, _: &str, _: &ExternalInfo) -> Preview {
+            Preview::None
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    enum OnDisk {
+        Files,
+    }
+
+    impl Folders for OnDisk {
+        fn all() -> &'static [Self] {
+            &[Self::Files]
+        }
+
+        fn segment(self) -> &'static str {
+            "files"
+        }
+
+        fn label(self) -> &'static str {
+            "Files"
+        }
+
+        fn rules(self) -> crate::Rules {
+            crate::Rules::new()
+        }
+
+        fn disk(self) -> Option<&'static str> {
+            Some("missing")
+        }
+    }
+
+    fn config(pairs: impl IntoIterator<Item = (&'static str, &'static str)>) -> CabinetConfig {
+        CabinetConfig::from_env(&Env::from_iter(pairs))
+    }
+
+    #[test]
+    fn the_boot_check_names_every_problem() {
+        let config = config([
+            ("CABINET_DISK", "missing"),
+            ("CABINET_ROUTES", "true"),
+            ("CABINET_PREFIX", "cabinet/"),
+            ("CABINET_IMGPROXY_URL", "https://imgproxy.example"),
+            ("CABINET_IMGPROXY_KEY", "not-hex"),
+            ("CABINET_IMGPROXY_SALT", "00"),
+        ]);
+        let provider = CabinetServiceProvider::new()
+            .fixed::<Empty>("a//b")
+            .fixed::<OnDisk>("shared");
+        let problems = provider.problems(&config, &Filesystems::default());
+        for expected in [
+            "`a//b` isn't a valid folder path",
+            "no authorizer is registered",
+            "must start with `/`",
+            "isn't hex",
+            "the disk `missing` of a fixed folder",
+        ] {
+            assert!(
+                problems.iter().any(|problem| problem.contains(expected)),
+                "{problems:?}"
+            );
+        }
+        // With the `tenants` feature, a tenant's disk needn't be in the app's configuration.
+        if !cfg!(feature = "tenants") {
+            assert!(
+                problems.iter().any(|problem| problem.contains("the disk `missing`")),
+                "{problems:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_complete_configuration_has_no_problems() {
+        let provider = CabinetServiceProvider::new()
+            .authorize(crate::AllowAll)
+            .fixed::<Empty>("");
+        let problems = provider.problems(&config([]), &Filesystems::default());
+        assert!(problems.is_empty(), "{problems:?}");
+    }
+
+    #[test]
+    fn the_builder_replaces_and_extends() {
+        let provider = CabinetServiceProvider::new()
+            .source(crate::sources::YouTube)
+            .source(crate::sources::YouTube)
+            .source(NewSource)
+            .connector(crate::Graph::new())
+            .connector(crate::Graph::new())
+            .extra(|_| Map::new())
+            .without_migrations();
+        let sources: Vec<&str> = provider.registry.sources.iter().map(|source| source.name()).collect();
+        assert_eq!(sources.iter().filter(|name| **name == "youtube").count(), 1);
+        let connectors: Vec<&str> = provider
+            .registry
+            .connectors
+            .iter()
+            .map(|connector| connector.name())
+            .collect();
+        assert_eq!(connectors.iter().filter(|name| **name == "graph").count(), 1);
+        assert!(provider.registry.extra.is_some());
+        assert!(!provider.migrations);
+        assert_eq!(CabinetServiceProvider::default().registry.records.len(), 0);
+    }
+
+    #[test]
+    fn the_transformer_comes_from_the_environment() {
+        assert!(transformer_from_env(&config([("CABINET_IMGPROXY_URL", "https://img.example")])).is_some());
+        assert!(
+            transformer_from_env(&config([
+                ("CABINET_IMGPROXY_URL", "https://img.example"),
+                ("CABINET_IMGPROXY_KEY", "00"),
+                ("CABINET_IMGPROXY_SALT", "00"),
+            ]))
+            .is_some()
+        );
+        assert!(transformer_from_env(&config([("CABINET_CLOUDFLARE_ZONE", "https://cf.example")])).is_some());
+        assert!(transformer_from_env(&config([])).is_none());
+        assert!(imgproxy(&config([])).is_ok());
+    }
+
+    #[test]
+    fn the_public_migrations_name_the_tables() {
+        let migrations = migrations();
+        assert!(
+            migrations
+                .by_name()
+                .keys()
+                .any(|name| name.contains("create_cabinet_tables")),
+            "{:?}",
+            migrations.by_name().keys().collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_database_that_does_not_answer_is_left_to_the_first_query() {
+        let app = laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("DATABASE_URL", "sqlite:///does-not-exist/cabinet.sqlite?mode=ro")
+            .with_env("CABINET_ROUTES", "false")
+            .with_providers(|providers| {
+                providers.add(CabinetServiceProvider::new());
+            })
+            .create();
+        laravel::testing::__run(app.scope(async || {
+            assert!(crate::registry::registry().await.is_ok());
+        }));
+    }
+}

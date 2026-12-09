@@ -218,3 +218,221 @@ pub(crate) async fn dispatch<E: Send + Sync + 'static>(event: E) {
         laravel::report(error);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::connection::{ConnectionState, SyncPolicy};
+    use crate::tables::now;
+    use laravel::queue::Queueable;
+    use serde_json::Map;
+
+    fn entry() -> Entry {
+        Entry {
+            id: "01jentry".to_owned(),
+            folder: FolderPath::root(),
+            name: "a.txt".to_owned(),
+            kind: Kind::Other,
+            source: "disk".to_owned(),
+            position: 0,
+            file: None,
+            external_id: None,
+            record: None,
+            remote: None,
+            metadata: Value::Null,
+            created_at: crate::Timestamp::UNIX_EPOCH,
+            updated_at: crate::Timestamp::UNIX_EPOCH,
+        }
+    }
+
+    fn connection() -> Connection {
+        Connection {
+            id: "01jconnection".to_owned(),
+            connector: "fake".to_owned(),
+            name: "Fake".to_owned(),
+            mount: FolderPath::parse("connections/fake").unwrap(),
+            owner: None,
+            config: Map::new(),
+            credentials: None,
+            rules: None,
+            policy: SyncPolicy::default(),
+            state: ConnectionState::Active,
+            error: None,
+            cursor: None,
+            synced_at: None,
+            created_at: crate::Timestamp::UNIX_EPOCH,
+            updated_at: crate::Timestamp::UNIX_EPOCH,
+        }
+    }
+
+    fn reference() -> Reference {
+        Reference {
+            id: "01jreference".to_owned(),
+            entry_id: "01jentry".to_owned(),
+            model_type: "listing".to_owned(),
+            model_key: "1".to_owned(),
+            role: "cover".to_owned(),
+            position: 0,
+            created_at: crate::Timestamp::UNIX_EPOCH,
+        }
+    }
+
+    #[test]
+    #[allow(
+        clippy::too_many_lines,
+        clippy::default_trait_access,
+        reason = "one test dispatches every event; ModelRows is not exported"
+    )]
+    fn every_event_dispatches() {
+        crate::test_support::in_app(async || {
+            let events = laravel::event::fake();
+            let entry = entry();
+            let connection = connection();
+            let path = FolderPath::parse("a/b").unwrap();
+
+            dispatch(Added { entry: entry.clone() }).await;
+            dispatch(Updated { entry: entry.clone() }).await;
+            dispatch(Deleted { entry: entry.clone() }).await;
+            dispatch(Duplicated {
+                original: entry.clone(),
+                duplicate: entry.clone(),
+            })
+            .await;
+            dispatch(FolderCreated { path: path.clone() }).await;
+            dispatch(FolderUpdated {
+                from: path.clone(),
+                path: FolderPath::parse("a/c").unwrap(),
+            })
+            .await;
+            dispatch(FolderDeleted { path: path.clone() }).await;
+            dispatch(Referenced { reference: reference() }).await;
+            dispatch(Unreferenced { reference: reference() }).await;
+            dispatch(VariantMade {
+                entry_id: entry.id.clone(),
+                variant: "thumb".to_owned(),
+                path: "thumb.webp".to_owned(),
+            })
+            .await;
+            dispatch(RemoteSynced {
+                entry: entry.clone(),
+                change: RemoteChange::Updated,
+            })
+            .await;
+            dispatch(ConnectionCreated {
+                connection: connection.clone(),
+            })
+            .await;
+            dispatch(ConnectionFailed {
+                connection: connection.clone(),
+                error: "down".to_owned(),
+            })
+            .await;
+            dispatch(ConnectionDeleted {
+                connection: connection.clone(),
+            })
+            .await;
+
+            events.assert_dispatched::<Added>();
+            events.assert_dispatched::<Updated>();
+            events.assert_dispatched::<Deleted>();
+            events.assert_dispatched::<Duplicated>();
+            events.assert_dispatched::<FolderCreated>();
+            events.assert_dispatched::<FolderUpdated>();
+            events.assert_dispatched::<FolderDeleted>();
+            events.assert_dispatched::<Referenced>();
+            events.assert_dispatched::<Unreferenced>();
+            events.assert_dispatched::<VariantMade>();
+            events.assert_dispatched::<RemoteSynced>();
+            events.assert_dispatched::<ConnectionCreated>();
+            events.assert_dispatched::<ConnectionFailed>();
+            events.assert_dispatched::<ConnectionDeleted>();
+            assert!(now() > 0);
+
+            // The queued form of each event can be stored for a worker.
+            assert!(Added { entry: entry.clone() }.__store(&mut Default::default()).is_ok());
+            assert!(
+                Updated { entry: entry.clone() }
+                    .__store(&mut Default::default())
+                    .is_ok()
+            );
+            assert!(
+                Deleted { entry: entry.clone() }
+                    .__store(&mut Default::default())
+                    .is_ok()
+            );
+            assert!(
+                Duplicated {
+                    original: entry.clone(),
+                    duplicate: entry.clone()
+                }
+                .__store(&mut Default::default())
+                .is_ok()
+            );
+            assert!(
+                FolderCreated { path: path.clone() }
+                    .__store(&mut Default::default())
+                    .is_ok()
+            );
+            assert!(
+                FolderUpdated {
+                    from: path.clone(),
+                    path: path.clone()
+                }
+                .__store(&mut Default::default())
+                .is_ok()
+            );
+            assert!(
+                FolderDeleted { path: path.clone() }
+                    .__store(&mut Default::default())
+                    .is_ok()
+            );
+            assert!(
+                Referenced { reference: reference() }
+                    .__store(&mut Default::default())
+                    .is_ok()
+            );
+            assert!(
+                Unreferenced { reference: reference() }
+                    .__store(&mut Default::default())
+                    .is_ok()
+            );
+            assert!(
+                VariantMade {
+                    entry_id: entry.id.clone(),
+                    variant: "thumb".to_owned(),
+                    path: "thumb.webp".to_owned()
+                }
+                .__store(&mut Default::default())
+                .is_ok()
+            );
+            assert!(
+                RemoteSynced {
+                    entry: entry.clone(),
+                    change: RemoteChange::Missing
+                }
+                .__store(&mut Default::default())
+                .is_ok()
+            );
+            assert!(
+                ConnectionCreated {
+                    connection: connection.clone()
+                }
+                .__store(&mut Default::default())
+                .is_ok()
+            );
+            assert!(
+                ConnectionFailed {
+                    connection: connection.clone(),
+                    error: "down".to_owned()
+                }
+                .__store(&mut Default::default())
+                .is_ok()
+            );
+            assert!(
+                ConnectionDeleted { connection }
+                    .__store(&mut Default::default())
+                    .is_ok()
+            );
+        });
+    }
+}

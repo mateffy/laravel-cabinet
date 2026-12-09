@@ -165,18 +165,13 @@ pub(crate) async fn allow_connection(
     request: &Request,
     action: Action,
     connection: &crate::Connection,
-    entry: Option<&Entry>,
 ) -> laravel::Result<()> {
     decide(
         request,
         action,
         Target {
             folder: connection.mount.clone(),
-            entry: entry.map(|entry| TargetEntry {
-                id: entry.id.clone(),
-                kind: entry.kind,
-                source: entry.source.clone(),
-            }),
+            entry: None,
             connection: Some(connection.id.clone()),
         },
     )
@@ -192,5 +187,39 @@ async fn decide(request: &Request, action: Action, target: Target) -> laravel::R
         Ok(())
     } else {
         Err(Error::Forbidden.into_laravel())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use laravel::auth::Authenticatable;
+
+    #[derive(Clone)]
+    struct TestUser;
+
+    impl Authenticatable for TestUser {
+        type Id = i64;
+
+        fn auth_id(&self) -> i64 {
+            1
+        }
+
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
+    #[test]
+    fn an_authorizer_can_be_built_from_a_closure() {
+        let authorizer = authorize_with(|_: Option<TestUser>, action, target| async move {
+            Ok(action == Action::View && target.folder.is_root())
+        });
+        assert_eq!(format!("{:?}", &authorizer as &dyn Authorizer), "Authorizer");
+        assert_eq!(format!("{:?}", &AllowAll as &dyn Authorizer), "Authorizer");
     }
 }

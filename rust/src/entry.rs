@@ -805,3 +805,174 @@ async fn preview(registry: &Registry, entry: &Entry) -> Result<Preview> {
         None => Ok(Preview::None),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Format;
+    use crate::variant::VariantDef;
+    use laravel::db::{col, values};
+    use serde_json::json;
+
+    const PNG: &[u8] = &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+        0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00,
+        0x0c, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9,
+        0xfe, 0x92, 0xef, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+
+    #[test]
+    fn entries_without_files_preview_their_kind() {
+        crate::test_support::in_app(async || {
+            let _disk = laravel::storage::fake("local").unwrap();
+            let folder = Folder::parse("entry-tests").unwrap();
+            let pdf = folder.add_bytes("a.pdf", b"%PDF-1.4\n%%EOF\n").await.unwrap();
+            assert_eq!(
+                pdf.preview().await.unwrap(),
+                Preview::Pdf {
+                    url: pdf.url_original().await.unwrap().unwrap()
+                }
+            );
+            let video = folder.add_bytes("a.mp4", b"video").await.unwrap();
+            assert!(matches!(video.preview().await.unwrap(), Preview::Video { .. }));
+            let audio = folder.add_bytes("a.mp3", b"audio").await.unwrap();
+            assert!(matches!(audio.preview().await.unwrap(), Preview::Audio { .. }));
+            let image = folder.add_bytes("a.png", PNG).await.unwrap();
+            assert!(matches!(image.preview().await.unwrap(), Preview::Image { .. }));
+            let svg = folder
+                .add_bytes("a.svg", "<svg xmlns='http://www.w3.org/2000/svg'></svg>")
+                .await
+                .unwrap();
+            assert_eq!(svg.preview().await.unwrap(), Preview::None);
+
+            // Without the HTTP API, a file's URL is a temporary URL on its disk.
+            assert!(
+                image
+                    .url_original()
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .contains("/storage/private/local/"),
+                "{}",
+                image.url_original().await.unwrap().unwrap()
+            );
+            assert_eq!(Entry::find_many(&[]).await.unwrap().len(), 0);
+        });
+    }
+
+    #[test]
+    fn variants_are_stored_and_cleared() {
+        crate::test_support::in_app(async || {
+            let _disk = laravel::storage::fake("local").unwrap();
+            let folder = Folder::parse("variant-entry-tests").unwrap();
+            let image = folder.add_bytes("a.png", PNG).await.unwrap();
+            let mut entry = Entry::find_or_fail(&image.id).await.unwrap();
+            let registry = registry().await.unwrap();
+            let transformer = registry.transformer.clone().unwrap();
+            let definition = VariantDef {
+                name: "thumb",
+                spec: crate::Spec::cover(10, 10).format(Format::Webp),
+            };
+            assert!(
+                crate::transform::ensure(&registry, &mut entry, &definition, &transformer)
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
+            let made = entry.file.as_ref().unwrap().variants["thumb"].clone();
+            entry.clear_variants().await.unwrap();
+            assert_eq!(entry.file.as_ref().unwrap().variants.len(), 0);
+            assert!(
+                !entry
+                    .file
+                    .as_ref()
+                    .unwrap()
+                    .disk()
+                    .unwrap()
+                    .exists(&made.path)
+                    .await
+                    .unwrap()
+            );
+
+            // A link has no bytes, so it has no variants to store or clear.
+            let link = folder.add_url("https://example.com/page").await.unwrap();
+            let mut link = Entry::find_or_fail(&link.id).await.unwrap();
+            link.set_variant("thumb", made.clone()).await.unwrap();
+            link.clear_variants().await.unwrap();
+        });
+    }
+
+    #[test]
+    fn a_duplicate_clears_the_error_and_refuses_an_empty_remote_copy() {
+        crate::test_support::in_app(async || {
+            let _disk = laravel::storage::fake("local").unwrap();
+            let folder = Folder::parse("duplicate-entry-tests").unwrap();
+            let image = folder.add_bytes("a.png", PNG).await.unwrap();
+            table(ENTRIES)
+                .filter(col("id").eq(image.id.as_str()))
+                .update(values! { metadata: json!({ "error": { "message": "x" } }) })
+                .await
+                .unwrap();
+            let entry = Entry::find_or_fail(&image.id).await.unwrap();
+            let duplicate = entry.duplicate_to(&folder.path().clone()).await.unwrap();
+            assert!(duplicate.metadata.get("error").is_none());
+
+            table(ENTRIES)
+                .filter(col("id").eq(duplicate.id.as_str()))
+                .delete()
+                .await
+                .unwrap();
+            let link = folder.add_url("https://example.com/page").await.unwrap();
+            table(ENTRIES)
+                .filter(col("id").eq(link.id.as_str()))
+                .update(values! { connection_id: "c", external_id: "i", sync_state: "pending" })
+                .await
+                .unwrap();
+            let remote = Entry::find_or_fail(&link.id).await.unwrap();
+            assert!(matches!(
+                remote.duplicate_to(&folder.path().clone()).await,
+                Err(Error::Conflict(_))
+            ));
+        });
+    }
+
+    #[test]
+    fn deleting_an_entry_removes_its_variants() {
+        crate::test_support::in_app(async || {
+            let _disk = laravel::storage::fake("local").unwrap();
+            let folder = Folder::parse("delete-variant-tests").unwrap();
+            let image = folder.add_bytes("a.png", PNG).await.unwrap();
+            let mut entry = Entry::find_or_fail(&image.id).await.unwrap();
+            let registry = registry().await.unwrap();
+            let transformer = registry.transformer.clone().unwrap();
+            let definition = VariantDef {
+                name: "thumb",
+                spec: crate::Spec::cover(10, 10).format(Format::Webp),
+            };
+            crate::transform::ensure(&registry, &mut entry, &definition, &transformer)
+                .await
+                .unwrap();
+            let made = entry.file.as_ref().unwrap().variants["thumb"].clone();
+            let disk = entry.file.as_ref().unwrap().disk().unwrap();
+            assert!(disk.exists(&made.path).await.unwrap());
+            entry.delete().await.unwrap();
+            assert!(!disk.exists(&made.path).await.unwrap());
+        });
+    }
+
+    #[test]
+    fn metadata_that_is_not_an_object_is_empty() {
+        crate::test_support::in_app(async || {
+            let _disk = laravel::storage::fake("local").unwrap();
+            let folder = Folder::parse("metadata-entry-tests").unwrap();
+            let image = folder.add_bytes("a.png", PNG).await.unwrap();
+            table(ENTRIES)
+                .filter(col("id").eq(image.id.as_str()))
+                .update(values! { metadata: json!(1) })
+                .await
+                .unwrap();
+            let entry = Entry::find_or_fail(&image.id).await.unwrap();
+            assert_eq!(entry.metadata, Value::Object(Map::new()));
+        });
+    }
+}

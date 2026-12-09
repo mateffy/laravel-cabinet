@@ -312,7 +312,250 @@ fn item_of(value: &Value, drive: Option<&str>, is_drive: bool) -> Option<RemoteI
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laravel::http::client::{self, response};
     use serde_json::json;
+
+    fn connect() -> Connect {
+        Connect::for_test(&json!({ "access_token": "graph-token" }))
+    }
+
+    #[test]
+    fn the_connector_describes_itself() {
+        let connector = Graph::new();
+        assert!(connector.capabilities().feeds && connector.capabilities().search);
+        assert_eq!(connector.feeds(), ["recent", "shared"]);
+        assert!(connector.oauth().is_some());
+    }
+
+    #[test]
+    fn lists_drives_and_children_over_http() {
+        crate::test_support::in_app(async || {
+            let http = client::fake()
+                .with("skiptoken=2*", json!({ "value": [] }))
+                .with(
+                    "me/drives",
+                    json!({
+                        "value": [{ "id": "d!1", "name": "OneDrive", "driveType": "personal" }],
+                        "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/drives?$skiptoken=2"
+                    }),
+                )
+                .with(
+                    "children",
+                    json!({
+                        "value": [
+                            { "id": "01FILE", "name": "front.jpg", "size": 2_516_582, "cTag": "c1",
+                              "lastModifiedDateTime": "2026-12-10T09:00:00Z", "webUrl": "https://acme/front.jpg",
+                              "file": { "mimeType": "image/jpeg" } },
+                            { "id": "01DIR", "name": "Campaigns", "folder": {} }
+                        ]
+                    }),
+                );
+            let page = Graph::new().list(&connect(), None, None).await.unwrap();
+            assert_eq!(page.items.len(), 1);
+            assert_eq!(page.items[0].id, "d!1");
+            assert!(page.items[0].folder);
+            let drives_cursor = page.cursor.clone().unwrap();
+            assert!(drives_cursor.contains("skiptoken=2"));
+
+            let page = Graph::new().list(&connect(), Some("d!1:01DIR"), None).await.unwrap();
+            assert_eq!(page.items.len(), 2);
+            assert_eq!(page.items[0].id, "d!1:01FILE");
+            assert_eq!(page.items[0].kind, Kind::Image);
+            assert!(page.items[1].folder);
+
+            let page = Graph::new()
+                .list(&connect(), None, Some(drives_cursor.as_str()))
+                .await
+                .unwrap();
+            assert_eq!(page.items.len(), 0);
+            http.assert_sent(|request| request.has_header("authorization", "Bearer graph-token"));
+        });
+    }
+
+    #[test]
+    fn stats_an_item_and_a_missing_one() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with(
+                "drives/d!1/items/01FILE",
+                json!({ "id": "01FILE", "name": "front.jpg", "file": { "mimeType": "image/jpeg" } }),
+            );
+            let item = Graph::new().stat(&connect(), "d!1:01FILE").await.unwrap().unwrap();
+            assert_eq!(item.id, "d!1:01FILE");
+        });
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("items/01Gone*", response().status(404).json(json!({ "error": {} })));
+            assert!(Graph::new().stat(&connect(), "d!1:01Gone").await.unwrap().is_none());
+        });
+        crate::test_support::in_app(async || {
+            let _http = client::fake();
+            let error = Graph::new().stat(&connect(), "not-an-id").await.unwrap_err();
+            assert!(matches!(error, Error::Rejected(_)), "{error}");
+        });
+    }
+
+    #[test]
+    fn reads_bytes_over_http() {
+        crate::test_support::in_app(async || {
+            let http = client::fake().with("items/01FILE/content", response().body(b"BYTES".to_vec()));
+            assert_eq!(Graph::new().read(&connect(), "d!1:01FILE").await.unwrap(), b"BYTES");
+            http.assert_sent(|request| request.url().ends_with("drives/d!1/items/01FILE/content"));
+        });
+    }
+
+    #[test]
+    fn makes_thumbnails_at_each_size() {
+        crate::test_support::in_app(async || {
+            let http = client::fake()
+                .with("thumbnails/0*", json!({ "url": "https://cdn.example/thumb" }))
+                .with("cdn.example*", response().body(b"JPEG".to_vec()));
+            let connector = Graph::new();
+            let connect = connect();
+            assert_eq!(
+                connector
+                    .thumbnail(&connect, "d!1:01FILE", None)
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                b"JPEG"
+            );
+            assert_eq!(
+                connector
+                    .thumbnail(&connect, "d!1:01FILE", Some(20))
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                b"JPEG"
+            );
+            assert_eq!(
+                connector
+                    .thumbnail(&connect, "d!1:01FILE", Some(500))
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                b"JPEG"
+            );
+            let sent = http.sent();
+            assert!(sent[0].url().contains("/medium"), "{}", sent[0].url());
+            assert!(sent[2].url().contains("/small"), "{}", sent[2].url());
+            assert!(sent[4].url().contains("/large"), "{}", sent[4].url());
+        });
+    }
+
+    #[test]
+    fn a_thumbnail_without_a_url_or_a_404_is_none() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("thumbnails/0*", json!({}));
+            assert!(
+                Graph::new()
+                    .thumbnail(&connect(), "d!1:01FILE", None)
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        });
+        crate::test_support::in_app(async || {
+            let _http = client::fake().with("thumbnails/0*", response().status(404).json(json!({ "error": {} })));
+            assert!(
+                Graph::new()
+                    .thumbnail(&connect(), "d!1:01FILE", None)
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        });
+    }
+
+    #[test]
+    fn reads_the_change_feed_per_drive() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with("root/delta?token=2*", json!({ "value": [] }))
+                .with(
+                    "drives/d!1/root/delta*",
+                    json!({
+                        "value": [
+                            { "id": "01FILE", "name": "a.jpg", "file": { "mimeType": "image/jpeg" },
+                              "parentReference": { "driveId": "d!1" } },
+                            { "id": "01GONE", "deleted": {}, "parentReference": { "driveId": "d!1" } },
+                            { "id": "01DIR", "name": "Folder", "folder": {}, "parentReference": { "driveId": "d!1" } },
+                            { "name": "no id" }
+                        ],
+                        "@odata.deltaLink": "https://graph.microsoft.com/v1.0/drives/d!1/root/delta?token=2"
+                    }),
+                )
+                .with("drives/d!2/root/delta*", json!({ "value": [] }))
+                .with("skiptoken=2*", json!({ "value": [{ "id": "d!2", "name": "Teams" }] }))
+                .with(
+                    "me/drives",
+                    json!({
+                        "value": [{ "id": "d!1", "name": "OneDrive" }, { "name": "No id" }],
+                        "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/drives?$skiptoken=2"
+                    }),
+                );
+            let changes = Graph::new().changes(&connect(), None).await.unwrap().unwrap();
+            assert_eq!(changes.deleted, ["d!1:01GONE"]);
+            assert_eq!(changes.changed.len(), 1);
+            assert_eq!(changes.changed[0].id, "d!1:01FILE");
+            let drives: Vec<GraphDelta> = serde_json::from_str(changes.cursor.as_deref().unwrap()).unwrap();
+            assert_eq!(drives.len(), 2);
+            assert!(drives[0].link.ends_with("root/delta?token=2"));
+
+            let again = Graph::new()
+                .changes(&connect(), changes.cursor.as_deref())
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(again.changed.is_empty() && again.deleted.is_empty());
+            assert!(again.cursor.is_some());
+        });
+    }
+
+    #[test]
+    fn a_delta_that_never_ends_is_refused() {
+        crate::test_support::in_app(async || {
+            let _http = client::fake()
+                .with(
+                    "root/delta*",
+                    json!({ "value": [], "@odata.nextLink": "https://graph.microsoft.com/v1.0/drives/d!1/root/delta" }),
+                )
+                .with("me/drives", json!({ "value": [{ "id": "d!1", "name": "OneDrive" }] }));
+            let error = Graph::new().changes(&connect(), None).await.unwrap_err();
+            assert!(matches!(error, Error::Connector(_)), "{error}");
+        });
+    }
+
+    #[test]
+    fn feeds_and_searches_over_http() {
+        crate::test_support::in_app(async || {
+            let http = client::fake()
+                .with("cursor.example", json!({ "value": [] }))
+                .with("me/drive/recent", json!({ "value": [{ "id": "01A", "name": "a.jpg", "file": { "mimeType": "image/jpeg" }, "parentReference": { "id": "01P" } }] }))
+                .with("sharedWithMe*", json!({ "value": [{ "id": "01B", "name": "b.jpg", "file": { "mimeType": "image/jpeg" } }] }))
+                .with("search(q=*", json!({ "value": [{ "id": "01C", "name": "c.jpg", "file": { "mimeType": "image/jpeg" } }] }));
+            let connector = Graph::new();
+            let connect = connect();
+            let recent = connector.feed(&connect, "recent", None).await.unwrap().unwrap();
+            assert_eq!(recent.items[0].id, "01A");
+            let shared = connector.feed(&connect, "shared", None).await.unwrap().unwrap();
+            assert_eq!(shared.items[0].id, "01B");
+            assert!(connector.feed(&connect, "unknown", None).await.unwrap().is_none());
+            let next = connector
+                .feed(&connect, "recent", Some("https://graph.example/cursor.example"))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(next.items.len(), 0);
+            let found = connector.search(&connect, "front jpg", None).await.unwrap().unwrap();
+            assert_eq!(found.items[0].id, "01C");
+            let next = connector
+                .search(&connect, "x", Some("https://graph.example/cursor.example"))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(next.items.len(), 0);
+            http.assert_sent(|request| request.url().contains("search(q='front+jpg')"));
+        });
+    }
 
     #[test]
     fn a_drive_item_keeps_its_drive() {

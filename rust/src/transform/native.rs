@@ -167,5 +167,24 @@ mod tests {
                 .unwrap(),
             None
         );
+        // A format that it doesn't read, and a header without an image.
+        let mut bitmap = b"BM".to_vec();
+        bitmap.extend_from_slice(&[0; 50]);
+        assert_eq!(Native::new().make(&bitmap, &Spec::width(10)).unwrap(), None);
+        let mut header = png(20, 20);
+        header.truncate(33);
+        assert_eq!(Native::new().make(&header, &Spec::width(10)).unwrap(), None);
+    }
+
+    #[test]
+    fn the_default_reads_avif_as_webp() {
+        let made = Native::default()
+            .make(&png(20, 10), &Spec::width(10).format(Format::Avif))
+            .unwrap()
+            .unwrap();
+        assert_eq!(made.format, Format::Webp);
+        assert_eq!((made.width, made.height), (10, 5));
+        assert_eq!(Native::new().max_pixels(1_000_000).max_pixels, 1_000_000);
+        assert!(Native::new().makes_files());
     }
 }

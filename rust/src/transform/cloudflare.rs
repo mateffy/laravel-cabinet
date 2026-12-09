@@ -78,4 +78,22 @@ mod tests {
             )
         );
     }
+
+    #[test]
+    fn builds_widths_formats_and_padding() {
+        let original = Original {
+            url: "https://example.com/a.png",
+            format: None,
+        };
+        let url = Cloudflare::new("https://example.com").url(original, &Spec::width(200).format(Format::Png));
+        assert_eq!(
+            url.as_deref(),
+            Some("https://example.com/cdn-cgi/image/width=200,fit=scale-down,format=png/https://example.com/a.png")
+        );
+        let url = Cloudflare::new("https://example.com").url(original, &Spec::fill(10, 10).format(Format::Avif));
+        assert_eq!(
+            url.as_deref(),
+            Some("https://example.com/cdn-cgi/image/width=10,height=10,fit=pad,format=avif/https://example.com/a.png")
+        );
+    }
 }

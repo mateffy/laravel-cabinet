@@ -117,4 +117,19 @@ mod tests {
             .unwrap();
         assert!(url.starts_with("https://img.example.com/insecure/rs:fit:200:0/q:70/"));
     }
+
+    #[test]
+    fn debug_names_the_base_and_hides_the_key() {
+        let text = format!("{:?}", Imgproxy::new("https://img.example.com"));
+        assert!(
+            text.contains("base: \"https://img.example.com\"") && text.contains("signed: false"),
+            "{text}"
+        );
+        let signed = Imgproxy::new("https://img.example.com")
+            .signed("6b6579", "73616c74")
+            .unwrap();
+        let text = format!("{signed:?}");
+        assert!(text.contains("signed: true"), "{text}");
+        assert!(!text.contains("6b6579") && !text.contains("73616c74"), "{text}");
+    }
 }

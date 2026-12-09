@@ -369,4 +369,54 @@ mod tests {
         assert_eq!(megabytes(5 * 1024 * 1024), "5.0");
         assert_eq!(megabytes(1_572_864), "1.5");
     }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    enum Plain {
+        Files,
+    }
+
+    impl Folders for Plain {
+        fn all() -> &'static [Self] {
+            &[Self::Files]
+        }
+
+        fn segment(self) -> &'static str {
+            "files"
+        }
+
+        fn label(self) -> &'static str {
+            "Files"
+        }
+
+        fn rules(self) -> Rules {
+            Rules::new()
+        }
+    }
+
+    struct Thing;
+
+    impl HasFolder for Thing {
+        type Folders = Plain;
+        const BASE: &'static str = "things";
+
+        fn folder_key(&self) -> String {
+            "1".to_owned()
+        }
+
+        #[allow(clippy::unused_async_trait_impl, reason = "the trait's method is async")]
+        async fn find_for_folder(_: &str) -> laravel::Result<Option<Self>> {
+            Ok(None)
+        }
+    }
+
+    #[test]
+    fn a_folder_type_keeps_the_defaults() {
+        let set = FolderSet::of::<Plain>();
+        assert_eq!(set.folders[0].segment, "files");
+        assert_eq!(set.folders[0].disk, None);
+        assert!(set.folders[0].validate.is_none());
+        assert_eq!(<NoFolders as Folders>::all().len(), 0);
+        assert_eq!(Thing.folder_label(), "1");
+        assert!(laravel::testing::__run(Thing::list_for_folder()).unwrap().is_empty());
+    }
 }

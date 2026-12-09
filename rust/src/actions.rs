@@ -615,3 +615,63 @@ impl BuiltIn {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use laravel::auth::Authenticatable;
+
+    #[derive(Clone)]
+    struct TestUser;
+
+    impl Authenticatable for TestUser {
+        type Id = i64;
+
+        fn auth_id(&self) -> i64 {
+            1
+        }
+
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
+    #[test]
+    fn the_test_user_answers() {
+        assert_eq!(TestUser.auth_id(), 1);
+        assert!(TestUser.auth_password().is_none());
+        assert!(TestUser.remember_token().is_none());
+    }
+
+    #[test]
+    fn the_builders_fill_the_result_and_the_input() {
+        assert_eq!(ActionInput::text("note", "Note").kind, InputKind::Text);
+        assert_eq!(ActionInput::textarea("note", "Note").kind, InputKind::Textarea);
+        assert_eq!(ActionInput::folder("folder", "Folder").kind, InputKind::Folder);
+        let result = ActionResult::new()
+            .message("done")
+            .refresh()
+            .download("/a.pdf")
+            .redirect("/b")
+            .entries(Vec::new());
+        assert_eq!(result.message.as_deref(), Some("done"));
+        assert!(result.refresh);
+        assert_eq!(result.download_url.as_deref(), Some("/a.pdf"));
+        assert_eq!(result.redirect_url.as_deref(), Some("/b"));
+        assert_eq!(result.entries.len(), 0);
+    }
+
+    #[test]
+    fn the_builders_register_their_handlers() {
+        let plain = ServerAction::new("plain", "Plain").handle(|_| async { Ok(ActionResult::new()) });
+        assert!(format!("{plain:?}").contains("handler: true"));
+        let with_user =
+            ServerAction::new("user", "User").handle_as::<TestUser, _, _>(|_, _| async { Ok(ActionResult::new()) });
+        assert!(format!("{with_user:?}").contains("handler: true"));
+        assert!(format!("{:?}", ServerAction::new("bare", "Bare")).contains("handler: false"));
+    }
+}

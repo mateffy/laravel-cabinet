@@ -521,3 +521,118 @@ async fn update_entry(id: &str, update: laravel::db::Values) -> Result<()> {
     table(ENTRIES).filter(col("id").eq(id)).update(update).await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::connection::{ConnectionState, NewConnection, SyncPolicy};
+    use laravel::storage;
+    use serde_json::{Map, json};
+
+    fn connection(mount: &str) -> Connection {
+        Connection {
+            id: "01jconnection".to_owned(),
+            connector: "graph".to_owned(),
+            name: "Graph".to_owned(),
+            mount: FolderPath::parse(mount).unwrap(),
+            owner: None,
+            config: Map::new(),
+            credentials: None,
+            rules: None,
+            policy: SyncPolicy::default(),
+            state: ConnectionState::Active,
+            error: None,
+            cursor: None,
+            synced_at: None,
+            created_at: crate::Timestamp::UNIX_EPOCH,
+            updated_at: crate::Timestamp::UNIX_EPOCH,
+        }
+    }
+
+    #[test]
+    fn local_entries_have_nothing_remote_to_do() {
+        crate::test_support::in_app(async || {
+            let _disk = storage::fake("local").unwrap();
+            let folder = Folder::parse("remote-test").unwrap();
+            let local = folder.add_bytes("a.txt", "text").await.unwrap();
+
+            assert!(sync_entry(&local.id).await.unwrap().is_none());
+            assert!(refresh_entry(&local.id).await.unwrap().is_none());
+            assert!(!copy_pending(&local.id).await.unwrap());
+            let change = detach_entry(local.clone()).await.unwrap();
+            assert_eq!(change, RemoteChange::Detached);
+            assert_eq!(max_remote_bytes(), 100 * 1024 * 1024);
+
+            let connection = connection("connections/graph");
+            let error = use_remote(&Folder::parse("outside").unwrap(), &connection, "i")
+                .await
+                .unwrap_err();
+            assert!(matches!(&error, Error::Rejected(message) if message.contains("isn't inside the mount")));
+        });
+    }
+
+    #[test]
+    fn a_remote_entry_without_an_external_id_is_left_alone() {
+        crate::test_support::in_app(async || {
+            let _disk = storage::fake("local").unwrap();
+            let folder = Folder::parse("remote-test-2").unwrap();
+            let local = folder.add_bytes("a.txt", "text").await.unwrap();
+            let registered = Connection::create(NewConnection {
+                connector: "graph".to_owned(),
+                name: "Graph".to_owned(),
+                mount: "connections/graph".to_owned(),
+                owner: None,
+                config: Map::new(),
+                credentials: json!({ "access_token": "token" })
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default(),
+                rules: None,
+                policy: SyncPolicy::default(),
+            })
+            .await
+            .unwrap();
+            table(ENTRIES)
+                .filter(col("id").eq(local.id.as_str()))
+                .update(values! {
+                    connection_id: registered.id.as_str(),
+                    sync_state: "pending",
+                    external_id: Option::<String>::None,
+                })
+                .await
+                .unwrap();
+            assert!(!copy_pending(&local.id).await.unwrap());
+            assert!(refresh_entry(&local.id).await.unwrap().is_none());
+        });
+    }
+
+    #[test]
+    fn an_entry_policy_can_override_the_connection() {
+        let connection = connection("connections/graph");
+        let mut entry = Entry {
+            id: "01jentry".to_owned(),
+            folder: FolderPath::root(),
+            name: "a.txt".to_owned(),
+            kind: Kind::Other,
+            source: "graph".to_owned(),
+            position: 0,
+            file: None,
+            external_id: None,
+            record: None,
+            remote: None,
+            metadata: Value::Null,
+            created_at: crate::Timestamp::UNIX_EPOCH,
+            updated_at: crate::Timestamp::UNIX_EPOCH,
+        };
+        entry.remote = Some(Remote {
+            connection_id: connection.id.clone(),
+            version: None,
+            state: Some("ready".to_owned()),
+            synced_at: None,
+            policy: Some(json!({ "on_change": "keep", "on_delete": "detach" })),
+        });
+        let policy = policy_of(&connection, &entry);
+        assert_eq!(policy.on_change, OnChange::Keep);
+        assert_eq!(policy.on_delete, OnRemoteDelete::Detach);
+    }
+}

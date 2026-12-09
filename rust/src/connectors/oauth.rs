@@ -405,6 +405,17 @@ fn encode(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laravel::http::client::{self, response};
+    use serde_json::json;
+
+    const KEYS: [(&str, &str); 6] = [
+        ("CABINET_GRAPH_CLIENT_ID", "graph-client"),
+        ("CABINET_GRAPH_CLIENT_SECRET", "graph-secret"),
+        ("CABINET_DROPBOX_KEY", "dropbox-key"),
+        ("CABINET_DROPBOX_SECRET", "dropbox-secret"),
+        ("CABINET_GOOGLE_CLIENT_ID", "google-client"),
+        ("CABINET_GOOGLE_CLIENT_SECRET", "google-secret"),
+    ];
 
     #[test]
     fn states_round_trip_and_expire() {
@@ -417,5 +428,195 @@ mod tests {
         let mut expired = params;
         expired.expires_at = 0;
         assert!(verify_state_with(key, &sign_state_with(key, &expired).unwrap()).is_err());
+    }
+
+    #[test]
+    fn signed_states_use_the_app_key() {
+        crate::test_support::in_app(async || {
+            let params = new_params(
+                "dropbox",
+                "Marketing",
+                "connections/marketing",
+                Some(("user".to_owned(), "7".to_owned())),
+            );
+            let state = sign_state(&params).unwrap();
+            assert_eq!(verify_state(&state).unwrap(), params);
+            assert!(verify_state("garbage").is_err());
+        });
+    }
+
+    #[test]
+    fn a_state_needs_an_app_key() {
+        let app = laravel::Application::configure()
+            .replace_env(laravel::config::Env::default())
+            .create();
+        laravel::testing::__run(app.scope(async || {
+            assert!(sign_state(&new_params("graph", "N", "m", None)).is_err());
+        }));
+    }
+
+    #[test]
+    fn a_signed_state_without_json_is_refused() {
+        let key = b"a test key";
+        let payload = base64_url(b"not json");
+        let signature = base64_url(&state_signature(key, &payload).unwrap());
+        assert!(verify_state_with(key, &format!("{payload}.{signature}")).is_err());
+    }
+
+    #[test]
+    fn authorize_urls_carry_the_client_ids() {
+        crate::test_support::in_app_with(
+            [
+                ("CABINET_GRAPH_CLIENT_ID", "graph-client"),
+                ("CABINET_DROPBOX_KEY", "dropbox-key"),
+                ("CABINET_GOOGLE_CLIENT_ID", "google-client"),
+            ],
+            async || {
+                let url = GraphOAuth.authorize_url("https://app.test/callback", "state").unwrap();
+                assert!(
+                    url.starts_with("https://login.microsoftonline.com/common/oauth2/v2.0/authorize?"),
+                    "{url}"
+                );
+                assert!(
+                    url.contains("client_id=graph-client") && url.contains("state=state"),
+                    "{url}"
+                );
+                let url = DropboxOAuth
+                    .authorize_url("https://app.test/callback", "state")
+                    .unwrap();
+                assert!(url.starts_with("https://www.dropbox.com/oauth2/authorize?"), "{url}");
+                assert!(url.contains("client_id=dropbox-key"), "{url}");
+                let url = GoogleOAuth.authorize_url("https://app.test/callback", "state").unwrap();
+                assert!(
+                    url.starts_with("https://accounts.google.com/o/oauth2/v2/auth?"),
+                    "{url}"
+                );
+                assert!(url.contains("client_id=google-client"), "{url}");
+            },
+        );
+    }
+
+    #[test]
+    fn authorize_urls_need_the_client_ids() {
+        crate::test_support::in_app(async || {
+            assert!(GraphOAuth.authorize_url("https://app.test/callback", "state").is_err());
+            assert!(
+                DropboxOAuth
+                    .authorize_url("https://app.test/callback", "state")
+                    .is_err()
+            );
+            assert!(GoogleOAuth.authorize_url("https://app.test/callback", "state").is_err());
+        });
+    }
+
+    #[test]
+    fn exchanges_and_refreshes_tokens_over_http() {
+        crate::test_support::in_app_with(KEYS, async || {
+            let http = client::fake()
+                .with(
+                    "login.microsoftonline.com*",
+                    response()
+                        .json(json!({ "access_token": "graph-at", "refresh_token": "graph-rt", "expires_in": 3600 })),
+                )
+                .with(
+                    "api.dropboxapi.com/oauth2/token",
+                    response().json(json!({ "access_token": "dbx-at", "refresh_token": "dbx-rt" })),
+                )
+                .with(
+                    "oauth2.googleapis.com/token",
+                    response().json(json!({ "access_token": "google-at", "expires_in": 600 })),
+                );
+            let graph = GraphOAuth.exchange("code", "https://app.test/callback").await.unwrap();
+            assert_eq!(graph["access_token"], "graph-at");
+            assert!(graph["expires_at"].as_i64().unwrap() > 0);
+            let graph = GraphOAuth.refresh(&graph).await.unwrap();
+            assert_eq!(graph["refresh_token"], "graph-rt");
+
+            let dropbox = DropboxOAuth
+                .exchange("code", "https://app.test/callback")
+                .await
+                .unwrap();
+            assert_eq!(dropbox["access_token"], "dbx-at");
+            let dropbox = DropboxOAuth.refresh(&dropbox).await.unwrap();
+            assert_eq!(dropbox["refresh_token"], "dbx-rt");
+
+            let google = GoogleOAuth.exchange("code", "https://app.test/callback").await.unwrap();
+            assert_eq!(google["access_token"], "google-at");
+            let google = GoogleOAuth
+                .refresh(&json!({ "refresh_token": "google-rt" }).as_object().unwrap().clone())
+                .await
+                .unwrap();
+            assert_eq!(google["access_token"], "google-at");
+            // A provider that doesn't send a new refresh token keeps the old one.
+            assert_eq!(google["refresh_token"], "google-rt");
+            http.assert_sent(|request| request.url().contains("api.dropboxapi.com/oauth2/token"));
+        });
+    }
+
+    #[test]
+    fn an_exchange_needs_the_client_secret() {
+        crate::test_support::in_app_with(
+            [
+                ("CABINET_GRAPH_CLIENT_ID", "graph-client"),
+                ("CABINET_DROPBOX_KEY", "dropbox-key"),
+                ("CABINET_GOOGLE_CLIENT_ID", "google-client"),
+            ],
+            async || {
+                assert!(GraphOAuth.exchange("code", "https://app.test/callback").await.is_err());
+                assert!(
+                    DropboxOAuth
+                        .exchange("code", "https://app.test/callback")
+                        .await
+                        .is_err()
+                );
+                assert!(GoogleOAuth.exchange("code", "https://app.test/callback").await.is_err());
+            },
+        );
+    }
+
+    #[test]
+    fn a_refresh_needs_a_refresh_token() {
+        crate::test_support::in_app_with(KEYS, async || {
+            let empty = Map::new();
+            assert!(matches!(
+                GraphOAuth.refresh(&empty).await.unwrap_err(),
+                Error::Unauthorized(_)
+            ));
+            assert!(matches!(
+                DropboxOAuth.refresh(&empty).await.unwrap_err(),
+                Error::Unauthorized(_)
+            ));
+            assert!(matches!(
+                GoogleOAuth.refresh(&empty).await.unwrap_err(),
+                Error::Unauthorized(_)
+            ));
+        });
+    }
+
+    #[test]
+    fn a_provider_error_is_a_token_failure() {
+        let error = token_response(
+            400,
+            &json!({ "error": "invalid_grant", "error_description": "the code is old" }),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&error, Error::Unauthorized(message) if message == "the code is old"),
+            "{error}"
+        );
+        let error = token_response(400, &json!({ "error": "invalid_grant" })).unwrap_err();
+        assert!(
+            matches!(&error, Error::Unauthorized(message) if message == "invalid_grant"),
+            "{error}"
+        );
+        let error = token_response(500, &json!({})).unwrap_err();
+        assert!(
+            matches!(&error, Error::Connector(message) if message.contains("500")),
+            "{error}"
+        );
+        assert_eq!(
+            token_response(200, &json!({ "access_token": "at" })).unwrap()["access_token"],
+            "at"
+        );
     }
 }

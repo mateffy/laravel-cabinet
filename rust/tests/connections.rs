@@ -9,7 +9,7 @@ mod common;
 
 use cabinet::{Connection, Folder, HasReferencesExt};
 use common::{FAKE, Listing, ListingRef, PDF, png};
-use laravel::db::col;
+use laravel::db::{col, values};
 use laravel::http::client;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -530,6 +530,56 @@ async fn a_connection_that_fails_authentication_keeps_its_copies(app: Applicatio
 }
 
 #[laravel::test(app = common::create)]
+async fn the_sync_marks_a_connection_failed_when_a_copy_is_unauthorized(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("copy-unauth", "pending.pdf", "pending.pdf", None, PDF);
+        state.file("copy-unauth", "gone.pdf", "gone.pdf", None, PDF);
+    }
+    let id = connect(&app, "fake", "copy-unauth", "connections/marketing").await;
+    let connection = Connection::find_or_fail(&id).await?;
+    let pending = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "pending.pdf")
+        .await?;
+    let gone = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "gone.pdf")
+        .await?;
+    // The changes feed still works, so the connection is active when the copies run.
+    FAKE.lock().unwrap().unauthorize_stat("copy-unauth");
+    for entry in [&pending, &gone] {
+        cabinet::tables::table(cabinet::tables::ENTRIES)
+            .filter(col("id").eq(entry.id.as_str()))
+            .update(values! { sync_state: "pending" })
+            .await?;
+    }
+    app.command("cabinet:sync").await.assert_successful();
+    let entry = cabinet::Entry::find_or_fail(&pending.id).await?;
+    assert_eq!(entry.remote.as_ref().unwrap().state.as_deref(), Some("failed"));
+    assert_eq!(
+        Connection::find_or_fail(&id).await?.state,
+        cabinet::ConnectionState::Failed
+    );
+
+    // A copy whose item is gone is not a failure.
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.stat_unauthorize.clear();
+        state.remove("copy-unauth", "gone.pdf");
+    }
+    cabinet::tables::table(cabinet::tables::ENTRIES)
+        .filter(col("id").eq(gone.id.as_str()))
+        .update(values! { sync_state: "pending" })
+        .await?;
+    cabinet::tables::table(cabinet::tables::CONNECTIONS)
+        .filter(col("id").eq(id.as_str()))
+        .update(values! { state: "active" })
+        .await?;
+    app.command("cabinet:sync").await.assert_successful();
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn removes_a_connection_and_detaches_or_deletes_its_entries(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     {
@@ -810,5 +860,465 @@ async fn google_exports_native_files_as_pdf(app: Application) -> laravel::Result
     let file = entry.file.unwrap();
     assert_eq!(disk.get(&file.path).await?, PDF);
     http.assert_sent(|request| request.url().contains("/export"));
+    Ok(())
+}
+
+#[laravel::test(app = common::create_oauth)]
+async fn the_oauth_routes_refuse_bad_requests(app: Application) -> laravel::Result<()> {
+    // A connector that doesn't connect through OAuth.
+    app.get("/cabinet/connections/connect/fake?mount=connections/fake")
+        .await
+        .assert_unprocessable();
+    // A connect without a mount.
+    app.get("/cabinet/connections/connect/graph")
+        .await
+        .assert_unprocessable();
+    // The provider refused.
+    app.get("/cabinet/connections/callback/graph?error=access_denied&error_description=nope")
+        .await
+        .assert_unprocessable();
+    // A callback without a state.
+    app.get("/cabinet/connections/callback/graph?code=x")
+        .await
+        .assert_unprocessable();
+
+    let connect = app
+        .get("/cabinet/connections/connect/graph?mount=connections/graph")
+        .await;
+    connect.assert_redirect();
+    let location = connect.header("location").unwrap().to_owned();
+    let state = location
+        .split("state=")
+        .nth(1)
+        .unwrap_or_default()
+        .split('&')
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    // A state for another connector.
+    app.get(format!("/cabinet/connections/callback/dropbox?code=x&state={state}"))
+        .await
+        .assert_unprocessable();
+    // A callback without a code.
+    app.get(format!("/cabinet/connections/callback/graph?state={state}"))
+        .await
+        .assert_unprocessable();
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_connection_clears_its_rules_and_refuses_a_bad_policy(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let id = connect(&app, "fake", "rules-clear", "connections/rules").await;
+    app.patch(format!("/cabinet/connections/{id}"))
+        .json(json!({ "rules": { "accepts": ["pdf"] } }))
+        .await
+        .assert_ok()
+        .assert_json_path("rules.accepts.0", "pdf");
+    app.patch(format!("/cabinet/connections/{id}"))
+        .json(json!({ "rules": null }))
+        .await
+        .assert_ok()
+        .assert_json_path("rules", json!(null));
+    app.patch(format!("/cabinet/connections/{id}"))
+        .json(json!({ "rules": { "accepts": "nope" } }))
+        .await
+        .assert_unprocessable();
+    app.patch(format!("/cabinet/connections/{id}"))
+        .json(json!({ "policy": { "on_change": "nope" } }))
+        .await
+        .assert_unprocessable();
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_connection_needs_its_required_credentials(app: Application) -> laravel::Result<()> {
+    #[cfg(feature = "filesystem")]
+    {
+        app.post("/cabinet/connections")
+            .json(json!({
+                "connector": "s3",
+                "name": "Files",
+                "mount": "connections/s3",
+                "config": { "bucket": "acme", "region": "eu-central-1" },
+                "credentials": { "key": "" },
+            }))
+            .await
+            .assert_unprocessable()
+            .assert_json_fragment(json!({
+                "errors": {
+                    "credentials.key": ["Access key ID is required"],
+                    "credentials.secret": ["Secret access key is required"],
+                }
+            }));
+    }
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn searches_the_mount_or_filters_the_page(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("search", "front.jpg", "front.jpg", None, &png(4, 4));
+        state.file("search", "back.jpg", "back.jpg", None, &png(4, 4));
+    }
+    connect(&app, "fake", "search", "connections/search").await;
+    let found = app.get("/cabinet/folders?path=connections/search&search=front").await;
+    found.assert_ok();
+    assert_eq!(found.json()["remote"].as_array().unwrap().len(), 1);
+    assert_eq!(found.json()["remote"][0]["name"], "front.jpg");
+
+    // A connector without a search asks for the page, then cabinet filters it.
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("search-path", "front.jpg", "front.jpg", None, &png(4, 4));
+        state.file("search-path", "back.jpg", "back.jpg", None, &png(4, 4));
+    }
+    connect(&app, "fake-path", "search-path", "connections/path").await;
+    let found = app.get("/cabinet/folders?path=connections/path&search=front").await;
+    found.assert_ok();
+    assert_eq!(found.json()["remote"].as_array().unwrap().len(), 1);
+
+    // A path below a mount that names items by path lists the folder inside the root.
+    let inner = app.get("/cabinet/folders?path=connections/path/sub").await;
+    inner.assert_ok();
+    assert_eq!(inner.json()["remote"].as_array().unwrap().len(), 0);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn thumbnails_are_missing_when_the_connector_has_none(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let id = connect(&app, "fake-path", "thumb-none", "connections/thumbs").await;
+    app.get(format!("/cabinet/connections/{id}/thumbnails/x"))
+        .await
+        .assert_not_found();
+    let id = connect(&app, "fake", "thumb-missing", "connections/thumbs2").await;
+    app.get(format!("/cabinet/connections/{id}/thumbnails/x"))
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_sync_logs_a_connection_that_cannot_run(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let id = connect(&app, "fake", "gone", "connections/gone").await;
+    cabinet::tables::table(cabinet::tables::CONNECTIONS)
+        .filter(col("id").eq(id.as_str()))
+        .update(values! { connector: "gone" })
+        .await?;
+    app.command("cabinet:sync").await.assert_successful();
+    app.post(format!("/cabinet/connections/{id}/sync"))
+        .await
+        .assert_status(202);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_sync_skips_failed_connections_and_exhausted_copies(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("exhausted", "pending.pdf", "pending.pdf", None, PDF);
+    }
+    let id = connect(&app, "fake", "exhausted", "connections/marketing").await;
+    let connection = Connection::find_or_fail(&id).await?;
+    let pending = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "pending.pdf")
+        .await?;
+    FAKE.lock().unwrap().unauthorize("exhausted");
+    app.command("cabinet:sync").await.assert_successful();
+    let entry = cabinet::Entry::find_or_fail(&pending.id).await?;
+    assert_eq!(entry.remote.as_ref().unwrap().state.as_deref(), Some("ready"));
+    assert_eq!(
+        Connection::find_or_fail(&id).await?.state,
+        cabinet::ConnectionState::Failed
+    );
+    // The failed connection is skipped on the next run.
+    app.command("cabinet:sync").await.assert_successful();
+
+    // A copy that used its attempts is not tried again.
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("attempts", "pending.pdf", "pending.pdf", None, PDF);
+    }
+    let id = connect(&app, "fake", "attempts", "connections/attempts").await;
+    let connection = Connection::find_or_fail(&id).await?;
+    let pending = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "pending.pdf")
+        .await?;
+    cabinet::tables::table(cabinet::tables::ENTRIES)
+        .filter(col("id").eq(pending.id.as_str()))
+        .update(values! {
+            sync_state: "failed",
+            metadata: json!({ "error": { "attempts": cabinet::MAX_ATTEMPTS, "message": "x" } })
+        })
+        .await?;
+    app.command("cabinet:sync").await.assert_successful();
+    let entry = cabinet::Entry::find_or_fail(&pending.id).await?;
+    assert_eq!(entry.remote.as_ref().unwrap().state.as_deref(), Some("failed"));
+    Ok(())
+}
+
+fn zero_remote_limit() -> Application {
+    common::configure()
+        .with_env("CABINET_REMOTE_MAX_MEGABYTES", "0")
+        .create()
+}
+
+#[laravel::test(app = zero_remote_limit)]
+async fn a_remote_file_larger_than_the_limit_fails(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("limit", "big.pdf", "big.pdf", None, PDF);
+    }
+    let id = connect(&app, "fake", "limit", "connections/limit").await;
+    let connection = Connection::find_or_fail(&id).await?;
+    let entry = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "big.pdf")
+        .await?;
+    copy_job(&app, &entry).await;
+    let entry = cabinet::Entry::find_or_fail(&entry.id).await?;
+    assert_eq!(entry.remote.as_ref().unwrap().state.as_deref(), Some("failed"));
+    assert!(
+        entry.data().await?.sync.unwrap().error.unwrap().contains("larger than"),
+        "{entry:?}"
+    );
+
+    // A file without a size is measured after it is read.
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("limit", "unknown.pdf", "unknown.pdf", None, PDF);
+        state.items.get_mut("limit:unknown.pdf").unwrap().size = None;
+    }
+    let connection = Connection::find_or_fail(&id).await?;
+    let unknown = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "unknown.pdf")
+        .await?;
+    copy_job(&app, &unknown).await;
+    let unknown = cabinet::Entry::find_or_fail(&unknown.id).await?;
+    assert!(
+        unknown
+            .data()
+            .await?
+            .sync
+            .unwrap()
+            .error
+            .unwrap()
+            .contains("larger than"),
+        "{unknown:?}"
+    );
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_changed_or_mistyped_remote_file_fails_the_copy(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let photo = png(4, 4);
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("mismatch", "a.png", "a.png", None, &photo);
+    }
+    let id = connect(&app, "fake", "mismatch", "connections/mismatch").await;
+    let connection = Connection::find_or_fail(&id).await?;
+    let entry = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "a.png")
+        .await?;
+
+    FAKE.lock().unwrap().items.get_mut("mismatch:a.png").unwrap().size = Some(999);
+    copy_job(&app, &entry).await;
+    let failed = cabinet::Entry::find_or_fail(&entry.id).await?;
+    assert!(
+        failed
+            .data()
+            .await?
+            .sync
+            .unwrap()
+            .error
+            .unwrap()
+            .contains("changed while copying"),
+        "{failed:?}"
+    );
+
+    {
+        let mut state = FAKE.lock().unwrap();
+        let item = state.items.get_mut("mismatch:a.png").unwrap();
+        item.size = Some(photo.len() as u64);
+        item.kind = cabinet::Kind::Video;
+    }
+    copy_job(&app, &entry).await;
+    let failed = cabinet::Entry::find_or_fail(&entry.id).await?;
+    assert!(
+        failed
+            .data()
+            .await?
+            .sync
+            .unwrap()
+            .error
+            .unwrap()
+            .contains("is image, not video"),
+        "{failed:?}"
+    );
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_copy_action_copies_pending_remote_files(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("copy-to", "one.pdf", "one.pdf", None, PDF);
+        state.file("copy-to", "gone.pdf", "gone.pdf", None, PDF);
+    }
+    let id = connect(&app, "fake", "copy-to", "connections/copy-to").await;
+    let connection = Connection::find_or_fail(&id).await?;
+    let pending = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "one.pdf")
+        .await?;
+    let gone = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "gone.pdf")
+        .await?;
+    FAKE.lock().unwrap().remove("copy-to", "gone.pdf");
+    // The dispatched job may have copied the item already; make the entry wait again, without bytes.
+    cabinet::tables::table(cabinet::tables::ENTRIES)
+        .filter(col("id").eq(gone.id.as_str()))
+        .update(values! { path: Option::<String>::None, sync_state: "pending" })
+        .await?;
+
+    app.post("/cabinet/actions/copy-to-cabinet")
+        .json(json!({ "entries": [pending.id], "input": { "folder": "local-copies" } }))
+        .await
+        .assert_ok()
+        .assert_json_count_at("entries", 1);
+    let copies = Folder::parse("local-copies")?.entries().await?;
+    assert_eq!(copies.len(), 1);
+    let file = copies[0].file.clone().unwrap();
+    assert_eq!(disk.get(&file.path).await?, PDF);
+
+    app.post("/cabinet/actions/copy-to-cabinet")
+        .json(json!({ "entries": [gone.id], "input": { "folder": "local-copies" } }))
+        .await
+        .assert_status(409);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_remote_item_can_only_be_used_inside_its_mount(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("outside", "one.pdf", "one.pdf", None, PDF);
+    }
+    let id = connect(&app, "fake", "outside", "connections/marketing").await;
+    let connection = Connection::find_or_fail(&id).await?;
+    let error = Folder::parse("elsewhere")?
+        .use_remote(&connection, "one.pdf")
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&error, cabinet::Error::Rejected(message) if message.contains("isn't inside the mount")),
+        "{error}"
+    );
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_change_for_an_item_without_an_entry_is_ignored(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("ignore", "front.jpg", "front.jpg", None, &png(4, 4));
+        let item = state.items["ignore:front.jpg"].clone();
+        state.push_changes(
+            "ignore",
+            cabinet::Changes {
+                changed: vec![item],
+                cursor: Some("c1".to_owned()),
+                ..cabinet::Changes::default()
+            },
+        );
+    }
+    let id = connect(&app, "fake", "ignore", "connections/ignore").await;
+    app.command("cabinet:sync").await.assert_successful();
+    let connection = Connection::find_or_fail(&id).await?;
+    assert_eq!(connection.entries().await?.len(), 0);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_refresh_action_updates_or_marks_a_remote_entry(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("refresh", "one.pdf", "one.pdf", None, PDF);
+    }
+    let id = connect(&app, "fake", "refresh", "connections/refresh").await;
+    let connection = Connection::find_or_fail(&id).await?;
+    let entry = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "one.pdf")
+        .await?;
+    copy_job(&app, &entry).await;
+
+    // A new version is copied again.
+    FAKE.lock().unwrap().change("refresh", "one.pdf", "v2", b"new bytes");
+    app.post("/cabinet/actions/refresh")
+        .json(json!({ "entries": [entry.id] }))
+        .await
+        .assert_ok()
+        .assert_json_count_at("entries", 1);
+    let refreshed = cabinet::Entry::find_or_fail(&entry.id).await?;
+    assert_eq!(refreshed.remote.as_ref().unwrap().version.as_deref(), Some("v2"));
+    assert_eq!(disk.get(&refreshed.file.unwrap().path).await?, b"new bytes".to_vec());
+
+    // The same version changes nothing.
+    app.post("/cabinet/actions/refresh")
+        .json(json!({ "entries": [entry.id] }))
+        .await
+        .assert_ok()
+        .assert_json_count_at("entries", 0);
+
+    // A missing item follows the delete policy, and a refused stat is an error.
+    FAKE.lock().unwrap().remove("refresh", "one.pdf");
+    app.post("/cabinet/actions/refresh")
+        .json(json!({ "entries": [entry.id] }))
+        .await
+        .assert_ok();
+    let missing = cabinet::Entry::find_or_fail(&entry.id).await?;
+    assert_eq!(missing.remote.as_ref().unwrap().state.as_deref(), Some("missing"));
+
+    FAKE.lock().unwrap().unauthorize_stat("refresh");
+    app.post("/cabinet/actions/refresh")
+        .json(json!({ "entries": [entry.id] }))
+        .await
+        .assert_status(401);
+    Ok(())
+}
+
+fn app_with_metadata() -> Application {
+    common::configure_with(common::provider().before_adding(|mut adding| async move {
+        adding.app = Some(json!({ "approved": true }));
+        Ok(adding)
+    }))
+    .create()
+}
+
+#[laravel::test(app = app_with_metadata)]
+async fn a_remote_copy_keeps_the_app_metadata(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    {
+        let mut state = FAKE.lock().unwrap();
+        state.file("app-meta", "one.pdf", "one.pdf", None, PDF);
+    }
+    let id = connect(&app, "fake", "app-meta", "connections/app-meta").await;
+    let connection = Connection::find_or_fail(&id).await?;
+    let entry = Folder::at(connection.mount.clone())
+        .use_remote(&connection, "one.pdf")
+        .await?;
+    copy_job(&app, &entry).await;
+    let entry = cabinet::Entry::find_or_fail(&entry.id).await?;
+    assert_eq!(entry.metadata["app"], json!({ "approved": true }));
     Ok(())
 }

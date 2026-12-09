@@ -158,6 +158,16 @@ impl Connect {
         }
     }
 
+    /// The settings and credentials of a test call, with a fixed connection ID.
+    #[cfg(test)]
+    pub(crate) fn for_test(credentials: &Value) -> Self {
+        Self {
+            connection_id: "test".to_owned(),
+            config: Map::new(),
+            credentials: Arc::new(Mutex::new(credentials.as_object().cloned().unwrap_or_default())),
+        }
+    }
+
     /// The account's credentials.
     pub fn credentials(&self) -> Map<String, Value> {
         self.credentials.lock().unwrap_or_else(PoisonError::into_inner).clone()

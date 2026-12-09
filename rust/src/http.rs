@@ -568,7 +568,6 @@ pub mod connections {
     use serde_json::{Map, Value};
 
     use super::{allow, api, parse_path};
-    use crate::Folder;
     use crate::authorize::Action;
     use crate::authorize::allow_connection;
     use crate::connection::{Connection, ConnectionData, NewConnection, SyncPolicy};
@@ -633,18 +632,23 @@ pub mod connections {
     /// mount's rules.
     pub async fn update(Params(id): Params<String>, request: Request) -> laravel::Result<Json<ConnectionData>> {
         let mut connection = api(Connection::find_or_fail(&id).await)?;
-        allow_connection(&request, Action::Manage, &connection, None).await?;
+        allow_connection(&request, Action::Manage, &connection).await?;
         let body: Value = request.parse()?;
         let name = body.get("name").and_then(Value::as_str);
         let rules = match body.get("rules") {
             None => None,
             Some(Value::Null) => Some(None),
-            Some(value) => Some(Some(serde_json::from_value(value.clone())?)),
+            Some(value) => Some(Some(serde_json::from_value(value.clone()).map_err(|error| {
+                crate::Error::Rejected(format!("the rules are not valid: {error}")).into_laravel()
+            })?)),
         };
         let policy = body
             .get("policy")
             .filter(|policy| !policy.is_null())
-            .map(|policy| serde_json::from_value::<SyncPolicy>(policy.clone()))
+            .map(|policy| {
+                serde_json::from_value::<SyncPolicy>(policy.clone())
+                    .map_err(|error| crate::Error::Rejected(format!("the policy is not valid: {error}")).into_laravel())
+            })
             .transpose()?;
         api(connection.update(name, rules, policy).await)?;
         Ok(Json(api(connection.data().await)?))
@@ -662,7 +666,7 @@ pub mod connections {
     /// become local entries, or are deleted when the call asks for it.
     pub async fn destroy(Params(id): Params<String>, request: Request) -> laravel::Result<StatusCode> {
         let connection = api(Connection::find_or_fail(&id).await)?;
-        allow_connection(&request, Action::Manage, &connection, None).await?;
+        allow_connection(&request, Action::Manage, &connection).await?;
         let input: DeleteConnection = request.parse().unwrap_or(DeleteConnection { delete_entries: false });
         api(connection.delete(input.delete_entries).await)?;
         Ok(StatusCode::NO_CONTENT)
@@ -671,7 +675,7 @@ pub mod connections {
     /// `POST /connections/{id}/sync`: queues a sync of the connection and answers 202.
     pub async fn sync(Params(id): Params<String>, request: Request) -> laravel::Result<StatusCode> {
         let connection = api(Connection::find_or_fail(&id).await)?;
-        allow_connection(&request, Action::Manage, &connection, None).await?;
+        allow_connection(&request, Action::Manage, &connection).await?;
         crate::sync::SyncConnection { connection_id: id }.dispatch().await?;
         Ok(StatusCode::ACCEPTED)
     }
@@ -709,12 +713,6 @@ pub mod connections {
             .get(name)
             .is_some_and(|value| !value.is_null() && value.as_str() != Some(""))
     }
-
-    /// The mount of a connection, for the routes that need a folder.
-    #[allow(dead_code, reason = "kept for handlers that resolve a mount themselves")]
-    pub(crate) fn mount_of(connection: &Connection) -> Folder {
-        Folder::at(connection.mount.clone())
-    }
 }
 
 /// Connector thumbnails.
@@ -744,7 +742,7 @@ pub mod thumbnails {
         request: Request,
     ) -> laravel::Result<Response> {
         let connection = api(Connection::find_or_fail(&id).await)?;
-        allow_connection(&request, Action::View, &connection, None).await?;
+        allow_connection(&request, Action::View, &connection).await?;
         let registry = api(registry().await)?;
         let connector = registry.connector(&connection.connector).map_err(Error::into_laravel)?;
         if !connector.capabilities().thumbnails {

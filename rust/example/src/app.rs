@@ -1,6 +1,6 @@
 use cabinet::sources::{Link, Scheme, Vimeo, YouTube};
 use cabinet::transform::Native;
-use cabinet::{AllowAll, CabinetServiceProvider, Kind};
+use cabinet::{CabinetServiceProvider, Kind};
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
@@ -22,6 +22,7 @@ pub fn configure() -> ApplicationBuilder {
                 CabinetServiceProvider::new()
                     .variants::<Variant>()
                     .model::<Contact>()
+                    .references::<Contact>()
                     .fixed::<SharedFolder>("shared")
                     .source(YouTube)
                     .source(Vimeo)
@@ -29,7 +30,10 @@ pub fn configure() -> ApplicationBuilder {
                     .transformer(Native::new())
                     // Each visitor runs their own copy of the demo, so everyone may do everything.
                     // A real app checks the user here, with `cabinet::authorize_with`.
-                    .authorize(AllowAll),
+                    // `CABINET_DENY` is for the end-to-end test: it makes the authorizer refuse.
+                    .authorize(cabinet::authorize_with(|_: Option<User>, _, _| async {
+                        Ok(std::env::var_os("CABINET_DENY").is_none())
+                    })),
             );
         })
         .with_auth(|auth, _| {

@@ -479,3 +479,136 @@ fn title_case(segment: &str) -> String {
         None => String::new(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use syn::parse_quote;
+
+    fn variant_error(source: &str) -> String {
+        let input: DeriveInput = syn::parse_str(source).unwrap_or_else(|error| panic!("{source}: {error}"));
+        variants(&input).expect_err("the macro accepts it").to_string()
+    }
+
+    fn folder_error(source: &str) -> String {
+        let input: DeriveInput = syn::parse_str(source).unwrap_or_else(|error| panic!("{source}: {error}"));
+        folders(&input).expect_err("the macro accepts it").to_string()
+    }
+
+    fn reference_error(source: &str) -> String {
+        let input: DeriveInput = syn::parse_str(source).unwrap_or_else(|error| panic!("{source}: {error}"));
+        references(&input).expect_err("the macro accepts it").to_string()
+    }
+
+    #[test]
+    fn a_derive_needs_a_fieldless_enum() {
+        for (message, error) in [
+            (
+                "fieldless enum",
+                variants(&parse_quote! { struct Thing; }).unwrap_err().to_string(),
+            ),
+            (
+                "fieldless enum",
+                folders(&parse_quote! { struct Thing; }).unwrap_err().to_string(),
+            ),
+            (
+                "fieldless enum",
+                references(&parse_quote! { struct Thing; }).unwrap_err().to_string(),
+            ),
+        ] {
+            assert!(error.contains(message), "{error}");
+        }
+        let error = variants(&parse_quote! { enum Thing { A(u8) } })
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("without fields"), "{error}");
+    }
+
+    #[test]
+    fn variant_options_are_checked() {
+        for (source, expected) in [
+            ("enum V { #[variant(crop(1, 2))] A }", "expected `cover"),
+            ("enum V { #[variant(cover(1))] A }", "takes 2 sizes"),
+            ("enum V { #[variant(cover(1, 2), width(3))] A }", "one size"),
+            ("enum V { #[variant(format = 1)] A }", "a format"),
+            ("enum V { #[variant(format = Bmp)] A }", "expected `Webp`"),
+            ("enum V { #[variant(\"a\")] A }", "use `name"),
+            ("enum V { #[variant(single)] A }", "expected a size or an option"),
+            ("enum V { #[variant(nope = 2)] A }", "expected `format`"),
+            (
+                "enum V { #[variant(name = \"a\")] A, #[variant(name = \"a\")] B }",
+                "two variants are named `a`",
+            ),
+        ] {
+            let error = variant_error(source);
+            assert!(error.contains(expected), "{source}: {error}");
+        }
+        let expanded = variants(&parse_quote! {
+            enum V {
+                #[variant(cover(1, 2), format = Webp, quality = 80, name = "small")]
+                Small,
+                #[variant()]
+                Original,
+            }
+        })
+        .unwrap();
+        assert!(expanded.to_string().contains("Spec :: cover (1 , 2)"));
+    }
+
+    #[test]
+    fn folder_options_are_checked() {
+        for (source, expected) in [
+            ("enum F { #[folder(\"a/b\")] A }", "one segment"),
+            ("enum F { #[folder(\"..\")] A }", "one segment"),
+            ("enum F { #[folder(nope = 2)] A }", "expected `label`"),
+            ("enum F { #[folder(fast)] A }", "expected `single`"),
+            ("enum F { #[folder(fast())] A }", "expected `key = value`"),
+            ("enum F { #[folder(label = 1)] A }", "a label in quotes"),
+            ("enum F { #[folder(accepts = 1)] A }", "a kind"),
+            ("enum F { #[folder(disk = 1)] A }", "a disk name in quotes"),
+            (
+                "enum F { #[folder(\"a\")] A, #[folder(\"a\")] B }",
+                "two variants are named `a`",
+            ),
+        ] {
+            let error = folder_error(source);
+            assert!(error.contains(expected), "{source}: {error}");
+        }
+        let expanded = folders(&parse_quote! {
+            enum F {
+                #[folder("contracts", label = "Contracts", accepts = Image, sources = Disk, variants = V, max_megabytes = 2, disk = "s3", validate = check, single)]
+                Contracts,
+            }
+        })
+        .unwrap();
+        assert!(expanded.to_string().contains("Some (\"s3\")"));
+    }
+
+    #[test]
+    fn reference_options_are_checked() {
+        for (source, expected) in [
+            ("enum R { #[reference(other)] A }", "expected `one` or `many`"),
+            ("enum R { #[reference(one())] A }", "expected `key = value`"),
+            ("enum R { #[reference(nope = 1)] A }", "expected `accepts`"),
+            ("enum R { #[reference(on_delete = Nope)] A }", "expected `Detach`"),
+            ("enum R { #[reference(\"\")] A }", "1 to 64 bytes"),
+            (
+                "enum R { #[reference(\"a\")] A, #[reference(\"a\")] B }",
+                "two variants are named `a`",
+            ),
+        ] {
+            let error = reference_error(source);
+            assert!(error.contains(expected), "{source}: {error}");
+        }
+        let expanded = references(&parse_quote! {
+            enum R {
+                #[reference("cover", one, accepts = [Image], sources = Disk, max_megabytes = 2, max = 3, on_delete = Restrict)]
+                Cover,
+                #[reference("gallery", many)]
+                Gallery,
+            }
+        })
+        .unwrap();
+        assert!(expanded.to_string().contains("Role :: one ()"));
+    }
+}

@@ -131,4 +131,49 @@ mod tests {
         );
         assert_eq!(Vimeo.parse("https://vimeo.com/channels/staff").as_deref(), None);
     }
+
+    #[test]
+    fn the_other_youtube_paths_and_invalid_ids() {
+        for url in [
+            "https://www.youtube.com/live/dQw4w9WgXcQ",
+            "https://www.youtube.com/v/dQw4w9WgXcQ",
+            "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
+        ] {
+            assert_eq!(YouTube.parse(url).as_deref(), Some("dQw4w9WgXcQ"), "{url}");
+        }
+        assert_eq!(YouTube.parse("https://www.youtube.com/channel/abc"), None);
+        assert_eq!(YouTube.parse("https://www.youtube.com/watch?x=1"), None);
+        assert_eq!(YouTube.parse("not a url"), None);
+        assert!(YouTube.is_valid_id("dQw4w9WgXcQ"));
+        assert!(!YouTube.is_valid_id("dQw4w9WgXc!"));
+        assert!(!YouTube.is_valid_id("short"));
+        assert!(Vimeo.is_valid_id("76979871"));
+        assert!(!Vimeo.is_valid_id(""));
+        assert!(!Vimeo.is_valid_id("76979871a"));
+        assert!(!Vimeo.is_valid_id("123456789012345678901"));
+    }
+
+    #[test]
+    fn a_video_resolves_through_oembed() {
+        crate::test_support::in_app(async || {
+            let _http = laravel::http::client::fake()
+                .with("youtube.com/oembed*", serde_json::json!({ "title": "A video" }))
+                .with(
+                    "vimeo.com/api/oembed.json*",
+                    serde_json::json!({ "title": "A film", "thumbnail_url": "https://i.vimeocdn.example/t.jpg" }),
+                );
+            let info = YouTube.resolve("dQw4w9WgXcQ").await.unwrap();
+            assert_eq!(info.title.as_deref(), Some("A video"));
+            assert_eq!(
+                info.thumbnail.as_deref(),
+                Some("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
+            );
+            assert_eq!(info.url.as_deref(), Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+            let info = Vimeo.resolve("76979871").await.unwrap();
+            assert_eq!(info.title.as_deref(), Some("A film"));
+            assert_eq!(info.thumbnail.as_deref(), Some("https://i.vimeocdn.example/t.jpg"));
+            assert_eq!(info.url.as_deref(), Some("https://vimeo.com/76979871"));
+        });
+    }
 }

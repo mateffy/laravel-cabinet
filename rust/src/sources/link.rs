@@ -253,5 +253,49 @@ mod tests {
         );
         assert_eq!(title_of("spotify:track:abc"), Some("abc".to_owned()));
         assert_eq!(title_of("spotify://track/abc"), Some("abc".to_owned()));
+        assert_eq!(title_of("not a uri"), None);
+    }
+
+    #[test]
+    fn schemes_open_and_name_themselves() {
+        let link = Link::new()
+            .scheme(
+                Scheme::new("Spotify")
+                    .open(|uri| Some(format!("https://open.spotify.com/{}", uri.rsplit(':').next()?))),
+            )
+            .scheme(Scheme::new("plain"));
+        assert_eq!(
+            link.open_url("SPOTIFY:track:x"),
+            Some("https://open.spotify.com/x".to_owned())
+        );
+        assert_eq!(link.open_url("plain:id"), Some("plain:id".to_owned()));
+        assert_eq!(
+            link.open_url("https://example.com/x"),
+            Some("https://example.com/x".to_owned())
+        );
+        assert_eq!(link.open_url("unknown:x"), None);
+        assert!(!link.is_web("spotify:track:x"));
+        assert!(!Link::new().without_web().is_web("https://example.com"));
+        assert_eq!(
+            Source::preview(&link, "plain:id", &ExternalInfo::default()),
+            Preview::Link {
+                url: "plain:id".to_owned()
+            }
+        );
+        let closed = Link::new().without_web().scheme(Scheme::new("x").open(|_| None));
+        assert_eq!(Source::preview(&closed, "x:y", &ExternalInfo::default()), Preview::None);
+    }
+
+    #[test]
+    fn debug_names_the_schemes() {
+        let link = spotify();
+        let text = format!("{link:?}");
+        assert!(text.contains("web: true") && text.contains("spotify"), "{text}");
+        let text = format!("{:?}", Scheme::new("spotify").embed(|_| None));
+        assert!(
+            text.contains("name: \"spotify\"") && text.contains("embed: true"),
+            "{text}"
+        );
+        assert_eq!(Link::default().schemes.len(), 0);
     }
 }

@@ -19,10 +19,12 @@
 )]
 
 use cabinet::sources::{Link, Scheme, YouTube};
-use cabinet::{Action, Authorizer, CabinetServiceProvider, HasFolder, HasReferences, Kind, Placeable, Target};
+use cabinet::{
+    Action, Authorizer, CabinetServiceProvider, FolderPath, HasFolder, HasReferences, Kind, Placeable, Target,
+};
 use futures::future::BoxFuture;
 use laravel::foundation::ApplicationBuilder;
-use laravel::http::Request;
+use laravel::http::{Request, StatusCode};
 use laravel::testing::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::Variants)]
@@ -214,6 +216,17 @@ pub(crate) fn configure_without_database(provider: CabinetServiceProvider) -> Ap
         .with_providers(move |providers| {
             providers.add(provider);
         })
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get("/_test/authorize", authorize);
+            });
+        })
+}
+
+/// Asks the app's authorizer, for the tests of `authorize_request` and its refusals.
+async fn authorize(request: Request) -> laravel::Result<laravel::http::StatusCode> {
+    cabinet::authorize_request(&request, Action::View, &FolderPath::root(), None).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub(crate) fn create() -> Application {
@@ -351,6 +364,8 @@ pub(crate) struct FakeState {
     pub changes: HashMap<String, Vec<Changes>>,
     pub cursors: HashMap<String, String>,
     pub unauthorize: HashSet<String>,
+    /// The test keys whose `stat` is refused, while `changes` still works.
+    pub stat_unauthorize: HashSet<String>,
     pub calls: HashMap<String, Vec<String>>,
 }
 
@@ -432,6 +447,10 @@ impl FakeState {
         self.unauthorize.insert(test.to_owned());
     }
 
+    pub(crate) fn unauthorize_stat(&mut self, test: &str) {
+        self.stat_unauthorize.insert(test.to_owned());
+    }
+
     pub(crate) fn record(&mut self, test: &str, call: String) {
         self.calls.entry(test.to_owned()).or_default().push(call);
     }
@@ -505,7 +524,7 @@ impl Connector for Fake {
             let mut state = FAKE.lock().unwrap_or_else(PoisonError::into_inner);
             let test = test_key(connect);
             state.record(&test, format!("stat:{id}"));
-            if state.unauthorize.contains(&test) {
+            if state.unauthorize.contains(&test) || state.stat_unauthorize.contains(&test) {
                 return Err(cabinet::Error::Unauthorized(
                     "the fake account is disconnected".to_owned(),
                 ));

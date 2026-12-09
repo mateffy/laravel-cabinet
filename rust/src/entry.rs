@@ -1,54 +1,74 @@
+use std::collections::BTreeMap;
+
 use laravel::db::{self, Condition, col, values};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use crate::file::StoredFile;
+use crate::events::{self, Deleted, Duplicated, Updated, Updating};
+use crate::file::{LayoutEntry, StoredFile};
+use crate::folder::{Folder, NewEntry};
+use crate::references::{self, Reference};
 use crate::registry::{Registry, registry};
 use crate::sources::ExternalInfo;
-use crate::tables::{ENTRIES, table};
+use crate::tables::{ENTRIES, now, table, timestamp};
 use crate::transform::Original;
-use crate::{CabinetConfig, Error, FolderPath, Kind, Result, Timestamp, Variants};
+use crate::{CabinetConfig, Candidate, Error, FolderPath, Kind, Result, Timestamp, Variants};
 
-/// Something in a folder: a stored file, an item of a source, or a model of the app.
-#[derive(Debug, Clone, PartialEq)]
+/// One item in one folder: a stored file, an item of a source, a remote file, or a model of the
+/// app. An entry has exactly one home folder, and owns its bytes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
-    /// Its ID, a ULID.
+    /// Its ID, a ULID in lowercase.
     pub id: String,
-    /// The folder it is in.
+    /// Its home folder.
     pub folder: FolderPath,
     /// The name the browser shows.
     pub name: String,
     /// Its kind.
     pub kind: Kind,
-    /// Its source, such as `disk`, `youtube`, or `record`.
+    /// Its source: `disk`, `record`, a source name such as `youtube`, or a connector name.
     pub source: String,
-    /// What it points to.
-    pub target: EntryTarget,
-    /// What its source found, such as a title and a thumbnail, and your own fields.
-    pub metadata: Value,
     /// Its place in the folder's order.
     pub position: i64,
+    /// Its bytes, for an entry that has them.
+    pub file: Option<StoredFile>,
+    /// The item's ID in its source, or the remote item's ID.
+    pub external_id: Option<String>,
+    /// The model, for a record.
+    pub record: Option<RecordRef>,
+    /// The sync state, for a remote entry.
+    pub remote: Option<Remote>,
+    /// What its source found (`info`), an image's `width` and `height`, and the app's own `app`.
+    pub metadata: Value,
     /// When it was added.
     pub created_at: Timestamp,
-    /// The stored file of a file entry, loaded with the entry.
-    pub file: Option<StoredFile>,
+    /// When it last changed.
+    pub updated_at: Timestamp,
 }
 
-/// What an entry points to.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EntryTarget {
-    /// A stored file, by ID.
-    File(String),
-    /// An item of a source, by its ID in the source.
-    External(String),
-    /// A model of the app: its record type and key.
-    Record {
-        /// The record type, as registered.
-        kind: String,
-        /// The model's key.
-        key: String,
-    },
+/// The model of a record entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordRef {
+    /// The record type, as registered, such as `contract`.
+    pub record_type: String,
+    /// The model's key.
+    pub key: String,
+}
+
+/// The sync state of a remote entry: a file of a connection.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Remote {
+    /// The connection's ID.
+    pub connection_id: String,
+    /// The remote version, such as an etag.
+    pub version: Option<String>,
+    /// `pending`, `ready`, `missing`, or `failed`.
+    pub state: Option<String>,
+    /// When cabinet last copied the bytes.
+    pub synced_at: Option<Timestamp>,
+    /// The entry's own sync policy, or `None` for the connection's.
+    pub policy: Option<Value>,
 }
 
 /// How to show an entry.
@@ -108,69 +128,99 @@ pub(crate) struct EntryRow {
     name: String,
     kind: String,
     source: String,
-    file_id: Option<String>,
+    position: i64,
+    disk: Option<String>,
+    path: Option<String>,
+    mime: Option<String>,
+    size: Option<i64>,
+    checksum: Option<String>,
+    variants: Option<Value>,
     external_id: Option<String>,
+    connection_id: Option<String>,
+    version: Option<String>,
+    sync_state: Option<String>,
+    synced_at: Option<i64>,
+    policy: Option<Value>,
     record_type: Option<String>,
     record_key: Option<String>,
     metadata: Value,
-    position: i64,
-    created_at: Timestamp,
+    created_at: i64,
+    updated_at: i64,
 }
 
-pub(crate) const COLUMNS: [&str; 12] = [
+pub(crate) const COLUMNS: [&str; 23] = [
     "id",
     "folder",
     "name",
     "kind",
     "source",
-    "file_id",
+    "position",
+    "disk",
+    "path",
+    "mime",
+    "size",
+    "checksum",
+    "variants",
     "external_id",
+    "connection_id",
+    "version",
+    "sync_state",
+    "synced_at",
+    "policy",
     "record_type",
     "record_key",
     "metadata",
-    "position",
     "created_at",
+    "updated_at",
 ];
 
-impl EntryRow {
-    fn into_entry(self) -> Entry {
-        let target = match (self.file_id, self.external_id, self.record_type, self.record_key) {
-            (Some(file), _, _, _) => EntryTarget::File(file),
-            (_, _, Some(kind), Some(key)) => EntryTarget::Record { kind, key },
-            (_, external, _, _) => EntryTarget::External(external.unwrap_or_default()),
-        };
-        Entry {
-            id: self.id,
-            folder: FolderPath::parse(&self.folder).unwrap_or_default(),
-            name: self.name,
-            kind: self.kind.parse().unwrap_or(Kind::Other),
-            source: self.source,
-            target,
-            metadata: self.metadata,
-            position: self.position,
-            created_at: self.created_at,
-            file: None,
-        }
-    }
-}
-
-/// Entries for rows, with their stored files, in the rows' order.
-pub(crate) async fn hydrate(rows: Vec<EntryRow>) -> Result<Vec<Entry>> {
-    let mut entries: Vec<Entry> = rows.into_iter().map(EntryRow::into_entry).collect();
-    let ids: Vec<String> = entries
-        .iter()
-        .filter_map(|entry| match &entry.target {
-            EntryTarget::File(id) => Some(id.clone()),
+impl From<EntryRow> for Entry {
+    fn from(row: EntryRow) -> Self {
+        let file = match (row.disk, row.path) {
+            (Some(disk), Some(path)) => Some(StoredFile {
+                disk,
+                path,
+                mime: row.mime.unwrap_or_else(|| "application/octet-stream".to_owned()),
+                size: row.size.and_then(|size| u64::try_from(size).ok()).unwrap_or(0),
+                checksum: row.checksum.unwrap_or_default(),
+                variants: row
+                    .variants
+                    .and_then(|variants| serde_json::from_value(variants).ok())
+                    .unwrap_or_default(),
+            }),
             _ => None,
-        })
-        .collect();
-    let files = StoredFile::find_many(&ids).await?;
-    for entry in &mut entries {
-        if let EntryTarget::File(id) = &entry.target {
-            entry.file = files.iter().find(|file| &file.id == id).cloned();
+        };
+        let record = match (row.record_type, row.record_key) {
+            (Some(record_type), Some(key)) => Some(RecordRef { record_type, key }),
+            _ => None,
+        };
+        let remote = row.connection_id.map(|connection_id| Remote {
+            connection_id,
+            version: row.version,
+            state: row.sync_state,
+            synced_at: row.synced_at.map(timestamp),
+            policy: row.policy,
+        });
+        Self {
+            id: row.id,
+            folder: FolderPath::parse(&row.folder).unwrap_or_default(),
+            name: row.name,
+            kind: row.kind.parse().unwrap_or(Kind::Other),
+            source: row.source,
+            position: row.position,
+            file,
+            external_id: row.external_id,
+            record,
+            remote,
+            metadata: if row.metadata.is_object() {
+                row.metadata
+            } else {
+                Value::Object(Map::new())
+            },
+            created_at: timestamp(row.created_at),
+            updated_at: timestamp(row.updated_at),
         }
     }
-    Ok(entries)
 }
 
 pub(crate) async fn query(condition: Condition) -> Result<Vec<Entry>> {
@@ -182,7 +232,15 @@ pub(crate) async fn query(condition: Condition) -> Result<Vec<Entry>> {
         .order_by("id")
         .get()
         .await?;
-    hydrate(rows).await
+    Ok(rows.into_iter().map(Entry::from).collect())
+}
+
+/// The condition for the entries in `folder` and in every folder inside it.
+pub(crate) fn inside(folder: &FolderPath) -> Condition {
+    if folder.is_root() {
+        return db::all(Vec::<Condition>::new());
+    }
+    col("folder").eq(folder.as_str()) | crate::tables::folder_starts_with(&format!("{folder}/"))
 }
 
 impl Entry {
@@ -196,21 +254,41 @@ impl Entry {
         Self::find(id).await?.ok_or_else(|| Error::EntryNotFound(id.to_owned()))
     }
 
+    /// The entries with these IDs, in the order of `ids`. Unknown IDs are
+    /// [`Error::EntryNotFound`].
+    pub async fn find_many(ids: &[String]) -> Result<Vec<Self>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let found = query(col("id").is_in(ids)).await?;
+        ids.iter()
+            .map(|id| {
+                found
+                    .iter()
+                    .find(|entry| &entry.id == id)
+                    .cloned()
+                    .ok_or_else(|| Error::EntryNotFound(id.clone()))
+            })
+            .collect()
+    }
+
+    /// The entries with these IDs that exist, in the order of `ids`.
+    pub(crate) async fn find_existing(ids: &[String]) -> Result<Vec<Self>> {
+        let found = query(col("id").is_in(ids)).await?;
+        Ok(ids
+            .iter()
+            .filter_map(|id| found.iter().find(|entry| &entry.id == id).cloned())
+            .collect())
+    }
+
     /// The entries in `folder`, in order.
     pub async fn in_folder(folder: &FolderPath) -> Result<Vec<Self>> {
         query(col("folder").eq(folder.as_str())).await
     }
 
-    /// The other entries with the same file, item, or model, in any folder: where it is used.
-    pub async fn usages(&self) -> Result<Vec<Self>> {
-        let same = match &self.target {
-            EntryTarget::File(file) => col("file_id").eq(file.as_str()),
-            EntryTarget::External(id) => col("source").eq(self.source.as_str()) & col("external_id").eq(id.as_str()),
-            EntryTarget::Record { kind, key } => {
-                col("record_type").eq(kind.as_str()) & col("record_key").eq(key.as_str())
-            }
-        };
-        query(same & col("id").ne(self.id.as_str())).await
+    /// Where the entry is used: the references of models to it.
+    pub async fn references(&self) -> Result<Vec<Reference>> {
+        references::of_entry(&self.id).await
     }
 
     /// What the entry's source found, such as a video's title and thumbnail.
@@ -218,11 +296,21 @@ impl Entry {
         serde_json::from_value(self.metadata.get("info").cloned().unwrap_or(Value::Null)).unwrap_or_default()
     }
 
+    /// The size in bytes, for an entry with bytes.
+    pub fn size(&self) -> Option<u64> {
+        self.file.as_ref().map(|file| file.size)
+    }
+
+    /// The MIME type, for an entry with bytes.
+    pub fn mime(&self) -> Option<&str> {
+        self.file.as_ref().map(|file| file.mime.as_str())
+    }
+
     /// The URL of the entry's contents: the file, the item's page, or the model's page.
     pub async fn url_original(&self) -> Result<Option<String>> {
-        match (&self.target, &self.file) {
-            (EntryTarget::File(_), Some(file)) => Ok(Some(file_url(self, file, Disposition::Inline).await?)),
-            _ => Ok(self.info().url),
+        match &self.file {
+            Some(file) => Ok(Some(file_url(self, file, Disposition::Inline).await?)),
+            None => Ok(self.info().url),
         }
     }
 
@@ -233,7 +321,7 @@ impl Entry {
         variant_url(&registry, self, variant.name()).await
     }
 
-    /// A URL that downloads the file, for file entries.
+    /// A URL that downloads the file, for an entry with bytes.
     pub async fn download_url(&self) -> Result<Option<String>> {
         match &self.file {
             Some(file) => Ok(Some(file_url(self, file, Disposition::Download).await?)),
@@ -247,62 +335,106 @@ impl Entry {
         preview(&registry, self).await
     }
 
-    /// Renames the entry. The name is one segment, without slashes.
-    pub async fn rename(&mut self, name: &str) -> Result<()> {
-        let name = crate::path::check_name(name)?;
+    /// The entry as the HTTP API returns it, with its URLs.
+    pub async fn data(&self) -> Result<EntryData> {
+        let registry = registry().await?;
+        entry_data(&registry, self).await
+    }
+
+    /// Asks the entry's source again about the item, or updates the title and URL of a record.
+    /// Returns whether anything was asked: files have nothing to refresh.
+    pub async fn refresh(&mut self) -> Result<bool> {
+        let registry = registry().await?;
+        let info = match (&self.record, &self.external_id) {
+            (Some(record), _) => match registry.record(&record.record_type, &record.key).await? {
+                Some(found) => serde_json::json!({ "title": found.title, "url": found.url }),
+                None => return Ok(false),
+            },
+            (None, Some(id)) if self.remote.is_none() => match registry.source(&self.source) {
+                Ok(source) => serde_json::to_value(source.resolve(id).await?)?,
+                Err(_) => return Ok(false),
+            },
+            _ => return Ok(false),
+        };
+        if let Some(metadata) = self.metadata.as_object_mut() {
+            metadata.insert("info".to_owned(), info);
+        }
         table(ENTRIES)
             .filter(col("id").eq(self.id.as_str()))
-            .update(values! { name: &name, updated_at: Timestamp::now() })
+            .update(values! { metadata: &self.metadata, updated_at: now() })
             .await?;
-        self.name = name;
-        Ok(())
+        self.updated_at = timestamp(now());
+        Ok(true)
+    }
+
+    /// Renames the entry. The name is one segment, without slashes.
+    pub async fn rename(&mut self, name: &str) -> Result<()> {
+        self.change(Some(name), None, None).await
     }
 
     /// Moves the entry to the end of `folder`, if that folder's rules accept it.
     pub async fn move_to(&mut self, folder: &FolderPath) -> Result<()> {
-        if *folder == self.folder {
-            return Ok(());
-        }
-        crate::folder::Folder::at(folder.clone())
-            .check(self.kind, &self.source, self.size())
-            .await?;
-        let position = crate::folder::next_position(folder).await?;
-        crate::folder::index(folder).await?;
-        table(ENTRIES)
-            .filter(col("id").eq(self.id.as_str()))
-            .update(values! { folder: folder.as_str(), position: position, updated_at: Timestamp::now() })
-            .await?;
-        self.folder = folder.clone();
-        self.position = position;
-        Ok(())
-    }
-
-    /// Puts the same file, item, or model in `folder` too. The copy shares the stored file.
-    pub async fn copy_to(&self, folder: &FolderPath) -> Result<Self> {
-        crate::folder::Folder::at(folder.clone())
-            .check(self.kind, &self.source, self.size())
-            .await?;
-        let (file_id, external_id, record_type, record_key) = self.target_columns();
-        crate::folder::insert_entry(crate::folder::NewEntry {
-            folder: folder.clone(),
-            name: self.name.clone(),
-            kind: self.kind,
-            source: self.source.clone(),
-            file_id,
-            external_id,
-            record_type,
-            record_key,
-            metadata: self.metadata.clone(),
-        })
-        .await
-        .map(|mut entry| {
-            entry.file.clone_from(&self.file);
-            entry
-        })
+        self.change(None, Some(folder), None).await
     }
 
     /// Moves the entry to `position` in its folder, and shifts the others.
     pub async fn reposition(&mut self, position: i64) -> Result<()> {
+        self.change(None, None, Some(position)).await
+    }
+
+    /// Renames, moves, and reorders the entry in one change, after the `before_updating` hooks:
+    /// it moves first, then it takes the new name, then the new position.
+    pub async fn change(
+        &mut self,
+        name: Option<&str>,
+        folder: Option<&FolderPath>,
+        position: Option<i64>,
+    ) -> Result<()> {
+        let name = match name {
+            Some(name) => crate::path::check_name(name)?,
+            None => self.name.clone(),
+        };
+        let registry = registry().await?;
+        let updating = registry
+            .hooks
+            .updating(Updating {
+                entry: self.clone(),
+                name,
+                folder: folder.unwrap_or(&self.folder).clone(),
+                position,
+            })
+            .await?;
+        let name = crate::path::check_name(&updating.name)?;
+        if updating.folder != self.folder {
+            let target = Folder::at(updating.folder.clone());
+            target
+                .accept(&registry, &self.candidate(&updating.folder, &name))
+                .await?;
+            let position = crate::folder::next_position(&updating.folder).await?;
+            crate::folder::index(&registry, &updating.folder).await?;
+            table(ENTRIES)
+                .filter(col("id").eq(self.id.as_str()))
+                .update(values! { folder: updating.folder.as_str(), position: position, updated_at: now() })
+                .await?;
+            self.folder = updating.folder;
+            self.position = position;
+        }
+        if name != self.name {
+            table(ENTRIES)
+                .filter(col("id").eq(self.id.as_str()))
+                .update(values! { name: &name, updated_at: now() })
+                .await?;
+            self.name = name;
+        }
+        if let Some(position) = updating.position {
+            self.place_at(position).await?;
+        }
+        self.updated_at = timestamp(now());
+        events::dispatch(Updated { entry: self.clone() }).await;
+        Ok(())
+    }
+
+    async fn place_at(&mut self, position: i64) -> Result<()> {
         let mut entries = Self::in_folder(&self.folder).await?;
         entries.retain(|entry| entry.id != self.id);
         let index = usize::try_from(position.max(0)).unwrap_or(0).min(entries.len());
@@ -321,41 +453,143 @@ impl Entry {
         Ok(())
     }
 
-    /// Deletes the entry. Its stored file goes too when no other entry has it, unless
-    /// `CABINET_DELETE_ORPHANS` is off.
-    pub async fn delete(self) -> Result<()> {
-        table(ENTRIES).filter(col("id").eq(self.id.as_str())).delete().await?;
-        if let (EntryTarget::File(file_id), true) = (&self.target, CabinetConfig::current().delete_orphans) {
-            let others = table(ENTRIES)
-                .filter(col("file_id").eq(file_id.as_str()))
-                .count()
-                .await?;
-            if others == 0
-                && let Some(file) = StoredFile::find(file_id).await?
-            {
-                file.delete().await?;
-            }
+    /// The entry as a candidate for `folder`, for its rules.
+    pub(crate) fn candidate<'a>(&'a self, folder: &'a FolderPath, name: &'a str) -> Candidate<'a> {
+        Candidate {
+            folder,
+            name,
+            kind: self.kind,
+            source: &self.source,
+            size: self.size(),
+            mime: self.mime(),
         }
+    }
+
+    /// Makes a new entry in `folder` with a copy of the bytes and of the variants. A duplicate of
+    /// a source item or a record copies the row only; a duplicate of a remote entry is a local
+    /// entry.
+    pub async fn duplicate_to(&self, folder: &FolderPath) -> Result<Self> {
+        let registry = registry().await?;
+        folder.writable()?;
+        let target = Folder::at(folder.clone());
+        target.accept(&registry, &self.candidate(folder, &self.name)).await?;
+        if self.remote.is_some() && self.file.is_none() {
+            return Err(Error::Conflict("this remote file has no copy yet".to_owned()));
+        }
+        let id = crate::tables::new_id();
+        let file = match &self.file {
+            Some(file) => {
+                let layout = LayoutEntry {
+                    id: &id,
+                    folder,
+                    name: &self.name,
+                    kind: self.kind,
+                };
+                Some(file.copy_for(&registry, &layout).await?)
+            }
+            None => None,
+        };
+        let remote = self.remote.is_some();
+        let source = if remote { "disk".to_owned() } else { self.source.clone() };
+        let mut metadata = self.metadata.clone();
+        if let Some(metadata) = metadata.as_object_mut() {
+            metadata.remove("error");
+        }
+        let result = crate::folder::insert_entry(
+            &registry,
+            NewEntry {
+                id: Some(id.clone()),
+                folder: folder.clone(),
+                name: self.name.clone(),
+                kind: self.kind,
+                source,
+                file: file.clone(),
+                external_id: if remote { None } else { self.external_id.clone() },
+                record: self.record.clone(),
+                metadata,
+            },
+        )
+        .await;
+        let duplicate = match result {
+            Ok(duplicate) => duplicate,
+            Err(error) => {
+                if let Some(file) = &file {
+                    file.delete(&id).await.ok();
+                }
+                return Err(error);
+            }
+        };
+        events::dispatch(Duplicated {
+            original: self.clone(),
+            duplicate: duplicate.clone(),
+        })
+        .await;
+        Ok(duplicate)
+    }
+
+    /// Deletes the entry with its files, and removes its references. Refused with
+    /// [`Error::Conflict`] when a model uses it in a role that restricts deletion.
+    pub async fn delete(self) -> Result<()> {
+        let registry = registry().await?;
+        references::check_restrict(&registry, std::slice::from_ref(&self)).await?;
+        registry.hooks.deleting(&self).await?;
+        self.delete_now().await
+    }
+
+    /// Deletes the entry after the checks.
+    pub(crate) async fn delete_now(self) -> Result<()> {
+        let removed = references::of_entry(&self.id).await?;
+        crate::tables::transaction(async || {
+            references::delete_of_entry(&self.id).await?;
+            table(ENTRIES).filter(col("id").eq(self.id.as_str())).delete().await?;
+            Ok(())
+        })
+        .await?;
+        if let Some(file) = &self.file {
+            file.delete(&self.id).await?;
+        }
+        for reference in removed {
+            events::dispatch(events::Unreferenced { reference }).await;
+        }
+        events::dispatch(Deleted { entry: self }).await;
         Ok(())
     }
 
-    /// The size in bytes of a file entry.
-    pub fn size(&self) -> Option<u64> {
-        self.file.as_ref().map(|file| file.size)
+    /// Stores the variant `name` of this entry's image.
+    pub(crate) async fn set_variant(&mut self, name: &str, variant: crate::MadeVariant) -> Result<()> {
+        let Some(file) = self.file.as_mut() else {
+            return Ok(());
+        };
+        file.variants.insert(name.to_owned(), variant.clone());
+        let variants = serde_json::to_value(&file.variants)?;
+        table(ENTRIES)
+            .filter(col("id").eq(self.id.as_str()))
+            .update(values! { variants: &variants, updated_at: now() })
+            .await?;
+        events::dispatch(events::VariantMade {
+            entry_id: self.id.clone(),
+            variant: name.to_owned(),
+            path: variant.path,
+        })
+        .await;
+        Ok(())
     }
 
-    fn target_columns(&self) -> (Option<String>, Option<String>, Option<String>, Option<String>) {
-        match &self.target {
-            EntryTarget::File(id) => (Some(id.clone()), None, None, None),
-            EntryTarget::External(id) => (None, Some(id.clone()), None, None),
-            EntryTarget::Record { kind, key } => (None, None, Some(kind.clone()), Some(key.clone())),
+    /// Forgets the stored variants, and deletes their files.
+    pub(crate) async fn clear_variants(&mut self) -> Result<()> {
+        let Some(file) = self.file.as_mut() else {
+            return Ok(());
+        };
+        let disk = file.disk()?;
+        for variant in file.variants.values() {
+            disk.delete(&variant.path).await?;
         }
-    }
-
-    /// The entry as the HTTP API returns it, with its URLs.
-    pub async fn data(&self) -> Result<EntryData> {
-        let registry = registry().await?;
-        entry_data(&registry, self).await
+        file.variants.clear();
+        table(ENTRIES)
+            .filter(col("id").eq(self.id.as_str()))
+            .update(values! { variants: Option::<Value>::None, updated_at: now() })
+            .await?;
+        Ok(())
     }
 }
 
@@ -385,19 +619,40 @@ pub struct EntryData {
     pub download_url: Option<String>,
     /// The URL of each variant, by name, for entries with an image.
     #[cfg_attr(feature = "typescript", ts(type = "Record<string, string>"))]
-    pub variants: std::collections::BTreeMap<String, String>,
+    pub variants: BTreeMap<String, String>,
     /// How to show it.
     pub preview: Preview,
     /// What its source found.
     pub info: ExternalInfo,
     /// Its place in the folder's order.
     pub position: i64,
-    /// When it was added, as RFC 3339.
+    /// When it was added, in ISO 8601, UTC.
     pub created_at: String,
+    /// The sync state of a remote entry, or `null`.
+    pub sync: Option<SyncData>,
+    /// The app's own fields, from [`CabinetServiceProvider::extra`](crate::CabinetServiceProvider::extra).
+    #[cfg_attr(feature = "typescript", ts(type = "Record<string, unknown>"))]
+    pub extra: Map<String, Value>,
+}
+
+/// The sync state of a remote entry, in [`EntryData`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+pub struct SyncData {
+    /// `pending`, `ready`, `missing`, or `failed`.
+    pub state: Option<String>,
+    /// The connection's ID.
+    pub connection: String,
+    /// When cabinet last copied the bytes, in ISO 8601, UTC.
+    pub synced_at: Option<String>,
+    /// The remote version.
+    pub version: Option<String>,
+    /// Why the last copy failed, from `metadata.error.message`.
+    pub error: Option<String>,
 }
 
 pub(crate) async fn entry_data(registry: &Registry, entry: &Entry) -> Result<EntryData> {
-    let mut variants = std::collections::BTreeMap::new();
+    let mut variants = BTreeMap::new();
     let has_image = entry.kind == Kind::Image || entry.info().thumbnail.is_some();
     if has_image {
         for variant in &registry.variants {
@@ -413,7 +668,7 @@ pub(crate) async fn entry_data(registry: &Registry, entry: &Entry) -> Result<Ent
         kind: entry.kind,
         source: entry.source.clone(),
         size: entry.size(),
-        mime: entry.file.as_ref().map(|file| file.mime.clone()),
+        mime: entry.mime().map(str::to_owned),
         url: entry.url_original().await?,
         download_url: entry.download_url().await?,
         variants,
@@ -421,6 +676,18 @@ pub(crate) async fn entry_data(registry: &Registry, entry: &Entry) -> Result<Ent
         info: entry.info(),
         position: entry.position,
         created_at: entry.created_at.to_string(),
+        sync: entry.remote.as_ref().map(|remote| SyncData {
+            state: remote.state.clone(),
+            connection: remote.connection_id.clone(),
+            synced_at: remote.synced_at.map(|at| at.to_string()),
+            version: remote.version.clone(),
+            error: entry
+                .metadata
+                .pointer("/error/message")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        }),
+        extra: registry.extra.as_ref().map_or_else(Map::default, |extra| extra(entry)),
     })
 }
 
@@ -523,11 +790,18 @@ async fn preview(registry: &Registry, entry: &Entry) -> Result<Preview> {
             _ => Preview::None,
         });
     }
-    match &entry.target {
-        EntryTarget::External(id) => Ok(registry
-            .source(&entry.source)
-            .map_or(Preview::None, |source| source.preview(id, &entry.info()))),
-        EntryTarget::Record { .. } => Ok(entry.info().url.map_or(Preview::None, |url| Preview::Link { url })),
-        EntryTarget::File(_) => Ok(Preview::None),
+    if entry.record.is_some() {
+        return Ok(entry.info().url.map_or(Preview::None, |url| Preview::Link { url }));
+    }
+    match &entry.external_id {
+        Some(id) => match registry.source(&entry.source) {
+            Ok(source) => Ok(source.preview(id, &entry.info())),
+            // A remote entry without its copy yet: the connector thumbnail is the preview.
+            Err(_) => Ok(entry
+                .info()
+                .thumbnail
+                .map_or(Preview::None, |thumbnail| Preview::Image { url: thumbnail })),
+        },
+        None => Ok(Preview::None),
     }
 }

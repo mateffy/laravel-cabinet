@@ -1,0 +1,438 @@
+{
+  "name": "connections",
+  "app": {
+    "model": "contact",
+    "authorizer": "allow-all"
+  },
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/connectors"
+      },
+      "status": 200,
+      "json": [
+        {
+          "name": "graph",
+          "label": "Microsoft 365",
+          "oauth": true,
+          "capabilities": [
+            "thumbnails",
+            "changes",
+            "feeds",
+            "search",
+            "oauth"
+          ],
+          "config": [],
+          "credentials": []
+        },
+        {
+          "name": "google",
+          "label": "Google Drive",
+          "oauth": true,
+          "capabilities": [
+            "thumbnails",
+            "changes",
+            "feeds",
+            "search",
+            "oauth"
+          ],
+          "config": [],
+          "credentials": []
+        },
+        {
+          "name": "dropbox",
+          "label": "Dropbox",
+          "oauth": true,
+          "capabilities": [
+            "thumbnails",
+            "changes",
+            "oauth"
+          ],
+          "config": [],
+          "credentials": []
+        },
+        {
+          "name": "test",
+          "label": "Test files",
+          "oauth": false,
+          "capabilities": [
+            "thumbnails"
+          ],
+          "config": [],
+          "credentials": []
+        }
+      ],
+      "subsequence": [
+        "$"
+      ]
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/connections",
+        "body": {
+          "connector": "test",
+          "name": "Marketing",
+          "mount": "connections/marketing",
+          "config": {},
+          "credentials": {}
+        }
+      },
+      "status": 201,
+      "json": {
+        "id": "<id>",
+        "connector": "test",
+        "name": "Marketing",
+        "mount": "connections/marketing",
+        "state": "active",
+        "error": null,
+        "synced_at": null,
+        "policy": {
+          "on_change": "update",
+          "on_delete": "keep"
+        },
+        "rules": null,
+        "capabilities": [
+          "thumbnails"
+        ]
+      },
+      "capture": {
+        "connection": "id"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/connections"
+      },
+      "status": 200,
+      "json": [
+        {
+          "id": "{{connection}}",
+          "connector": "test",
+          "name": "Marketing",
+          "mount": "connections/marketing",
+          "state": "active",
+          "error": null,
+          "synced_at": null,
+          "policy": {
+            "on_change": "update",
+            "on_delete": "keep"
+          },
+          "rules": null,
+          "capabilities": [
+            "thumbnails"
+          ]
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/cabinet/connections/{{connection}}",
+        "body": {
+          "name": "Growth",
+          "rules": {
+            "accepts": [
+              "image"
+            ],
+            "sources": [],
+            "max_bytes": null,
+            "single": false,
+            "variants": []
+          },
+          "policy": {
+            "on_change": "keep",
+            "on_delete": "detach"
+          }
+        }
+      },
+      "status": 200,
+      "json": {
+        "id": "{{connection}}",
+        "connector": "test",
+        "name": "Growth",
+        "mount": "connections/marketing",
+        "state": "active",
+        "error": null,
+        "synced_at": null,
+        "policy": {
+          "on_change": "keep",
+          "on_delete": "detach"
+        },
+        "rules": {
+          "accepts": [
+            "image"
+          ],
+          "sources": [],
+          "max_bytes": null,
+          "single": false,
+          "variants": []
+        },
+        "capabilities": [
+          "thumbnails"
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/connections",
+        "body": {
+          "connector": "test",
+          "name": "Other",
+          "mount": "connections/marketing",
+          "config": {},
+          "credentials": {}
+        }
+      },
+      "status": 409,
+      "json": {
+        "message": "a connection is at `connections/marketing` already"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/connections",
+        "body": {
+          "connector": "nope",
+          "name": "Nope",
+          "mount": "connections/nope",
+          "config": {},
+          "credentials": {}
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "no connector `nope`"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/connections/{{connection}}/thumbnails/f1"
+      },
+      "status": 200,
+      "body": "thumbnail of front.png"
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/connections/{{connection}}/sync"
+      },
+      "status": 202
+    },
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/cabinet/connections/{{connection}}",
+        "body": {
+          "delete_entries": false
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/connections"
+      },
+      "status": 200,
+      "json": []
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/connections",
+        "body": {
+          "connector": "test",
+          "name": "Temporary",
+          "mount": "connections/temporary",
+          "config": {},
+          "credentials": {}
+        }
+      },
+      "status": 201,
+      "json": {
+        "id": "<id>",
+        "connector": "test",
+        "name": "Temporary",
+        "mount": "connections/temporary",
+        "state": "<any>",
+        "error": "<any>",
+        "synced_at": "<any>",
+        "policy": "<any>",
+        "rules": "<any>",
+        "capabilities": "<any>"
+      },
+      "capture": {
+        "temporary": "id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/remote-entries",
+        "body": {
+          "connection": "{{temporary}}",
+          "item": "f1"
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "front.png",
+          "source": "test",
+          "kind": "image",
+          "folder": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "remote": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/cabinet/connections/{{temporary}}",
+        "body": {
+          "delete_entries": true
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{remote}}"
+      },
+      "status": 404,
+      "json": {
+        "message": "no entry `{{remote}}`"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/connections",
+        "body": {
+          "connector": "test",
+          "name": "Kept",
+          "mount": "connections/kept",
+          "config": {},
+          "credentials": {}
+        }
+      },
+      "status": 201,
+      "json": {
+        "id": "<id>",
+        "connector": "test",
+        "name": "Kept",
+        "mount": "connections/kept",
+        "state": "<any>",
+        "error": "<any>",
+        "synced_at": "<any>",
+        "policy": "<any>",
+        "rules": "<any>",
+        "capabilities": "<any>"
+      },
+      "capture": {
+        "kept": "id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/remote-entries",
+        "body": {
+          "connection": "{{kept}}",
+          "item": "f2"
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "brief.pdf",
+          "source": "test",
+          "kind": "pdf",
+          "sync": {
+            "state": "pending",
+            "connection": "{{kept}}",
+            "synced_at": null,
+            "version": "v1",
+            "error": null
+          },
+          "folder": "connections/kept",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "kept_entry": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/cabinet/connections/{{kept}}",
+        "body": {
+          "delete_entries": false
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{kept_entry}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": {
+          "id": "{{kept_entry}}",
+          "name": "brief.pdf",
+          "source": "disk",
+          "sync": null,
+          "folder": "connections/kept",
+          "kind": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "extra": "<any>"
+        },
+        "references": []
+      }
+    }
+  ]
+}

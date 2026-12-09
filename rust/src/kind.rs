@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// What an entry is, whatever its source: an uploaded MP4 and a YouTube video are both `Video`.
 /// Folder rules accept kinds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export, rename_all = "snake_case"))]
 pub enum Kind {
@@ -32,6 +32,7 @@ pub enum Kind {
     /// A model of the app, placed in a folder.
     Record,
     /// Anything else.
+    #[default]
     Other,
 }
 
@@ -86,6 +87,16 @@ impl Kind {
             "zip" | "tar" | "gz" | "tgz" | "7z" | "rar" => Self::Archive,
             "txt" | "md" | "markdown" | "json" | "xml" | "yaml" | "yml" | "toml" | "log" => Self::Text,
             _ => Self::Other,
+        }
+    }
+
+    /// The kind of a file: from its MIME type, and from the extension of `name` when the MIME
+    /// type gives [`Other`](Self::Other). Apps can replace this with
+    /// [`CabinetServiceProvider::kind_of`](crate::CabinetServiceProvider::kind_of).
+    pub fn detect(mime: &str, name: &str) -> Self {
+        match (Self::of_mime(mime), name.rsplit_once('.')) {
+            (Self::Other, Some((_, extension))) => Self::of_extension(extension),
+            (kind, _) => kind,
         }
     }
 

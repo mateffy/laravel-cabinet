@@ -2,28 +2,85 @@ use std::fmt;
 use std::sync::Arc;
 
 use futures::future::BoxFuture;
+use serde_json::{Map, Value};
 
+use crate::actions::ServerAction;
 use crate::authorize::Authorizer;
+use crate::connectors::{SharedConnector, built_in as built_in_connectors};
+use crate::events::{Adding, Deleting, Referencing, Updating};
+use crate::file::LayoutEntry;
 use crate::folders::{FixedFolder, FolderSet, HasFolder, base_path};
-use crate::sources::{Disk, SharedSource};
+use crate::references::Role;
+use crate::sources::{Disk, Link, Record, SharedSource, Vimeo, YouTube};
 use crate::transform::Transformer;
 use crate::variant::VariantDef;
-use crate::{Error, FolderPath, Result, Rules};
+use crate::{CabinetConfig, Entry, Error, FolderPath, Kind, Result, Rules};
 
 type LabelFn = Arc<dyn Fn(String) -> BoxFuture<'static, laravel::Result<Option<String>>> + Send + Sync>;
 type ListFn = Arc<dyn Fn() -> BoxFuture<'static, laravel::Result<Vec<(String, String)>>> + Send + Sync>;
-type RecordFn = Arc<dyn Fn(String) -> BoxFuture<'static, laravel::Result<Option<RecordInfo>>> + Send + Sync>;
+pub(crate) type RecordFn = Arc<dyn Fn(String) -> BoxFuture<'static, laravel::Result<Option<RecordInfo>>> + Send + Sync>;
+pub(crate) type Hook<T, R> = Arc<dyn Fn(T) -> BoxFuture<'static, Result<R>> + Send + Sync>;
+pub(crate) type LayoutFn = Arc<dyn Fn(&LayoutEntry<'_>, &str) -> String + Send + Sync>;
+pub(crate) type KindFn = Arc<dyn Fn(&str, &str) -> Kind + Send + Sync>;
+pub(crate) type ExtraFn = Arc<dyn Fn(&Entry) -> Map<String, Value> + Send + Sync>;
 
 /// Everything the app registered: variants, models, fixed folders, sources, the transformer, the
-/// authorizer, and record types. A singleton in the container.
+/// authorizer, record types, roles, actions, hooks, and the escape hatches. A singleton in the
+/// container.
 #[derive(Clone, Default)]
 pub(crate) struct Registry {
     pub(crate) variants: Vec<VariantDef>,
     pub(crate) mounts: Vec<Mount>,
     pub(crate) sources: Vec<SharedSource>,
+    pub(crate) connectors: Vec<SharedConnector>,
     pub(crate) transformer: Option<Arc<dyn Transformer>>,
     pub(crate) authorizer: Option<Arc<dyn Authorizer>>,
     pub(crate) records: Vec<RecordType>,
+    pub(crate) roles: Vec<RoleDef>,
+    pub(crate) actions: Vec<ServerAction>,
+    pub(crate) hooks: Hooks,
+    pub(crate) layout: Option<LayoutFn>,
+    pub(crate) kind_of: Option<KindFn>,
+    pub(crate) extra: Option<ExtraFn>,
+}
+
+/// The before-hooks, in the order they were registered.
+#[derive(Clone, Default)]
+pub(crate) struct Hooks {
+    pub(crate) adding: Vec<Hook<Adding, Adding>>,
+    pub(crate) updating: Vec<Hook<Updating, Updating>>,
+    pub(crate) deleting: Vec<Hook<Deleting, ()>>,
+    pub(crate) referencing: Vec<Hook<Referencing, ()>>,
+}
+
+impl Hooks {
+    pub(crate) async fn adding(&self, mut adding: Adding) -> Result<Adding> {
+        for hook in &self.adding {
+            adding = hook(adding).await?;
+        }
+        Ok(adding)
+    }
+
+    pub(crate) async fn updating(&self, mut updating: Updating) -> Result<Updating> {
+        for hook in &self.updating {
+            updating = hook(updating).await?;
+        }
+        Ok(updating)
+    }
+
+    pub(crate) async fn deleting(&self, entry: &Entry) -> Result<()> {
+        for hook in &self.deleting {
+            hook(Deleting { entry: entry.clone() }).await?;
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn referencing(&self, referencing: &Referencing) -> Result<()> {
+        for hook in &self.referencing {
+            hook(referencing.clone()).await?;
+        }
+        Ok(())
+    }
 }
 
 /// Fixed folders at `base`: the folders of each model of a type, or of a part of the app.
@@ -41,18 +98,26 @@ pub(crate) struct ModelMount {
     pub(crate) list: ListFn,
 }
 
-/// A model type whose models can be placed in folders.
+/// A model type whose models can be placed in folders, or that has references.
 #[derive(Clone)]
 pub(crate) struct RecordType {
     pub(crate) name: &'static str,
     pub(crate) find: RecordFn,
 }
 
-/// What a placed model shows.
+/// What a placed or referencing model shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RecordInfo {
     pub(crate) title: String,
     pub(crate) url: Option<String>,
+}
+
+/// A role of a model type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RoleDef {
+    pub(crate) model_type: &'static str,
+    pub(crate) name: &'static str,
+    pub(crate) role: Role,
 }
 
 /// What a fixed path is: a folder from code, or part of the way to one.
@@ -75,10 +140,48 @@ pub(crate) struct DeclaredChild {
 }
 
 impl Registry {
+    /// The sources `disk`, `record`, `link` (web pages), `youtube`, and `vimeo`, the seven
+    /// connectors, and the built-in actions.
     pub(crate) fn with_defaults() -> Self {
         Self {
-            sources: vec![Arc::new(Disk)],
+            sources: vec![
+                Arc::new(Disk),
+                Arc::new(Record),
+                Arc::new(Link::new()),
+                Arc::new(YouTube),
+                Arc::new(Vimeo),
+            ],
+            connectors: built_in_connectors(),
+            actions: crate::actions::built_in(),
             ..Self::default()
+        }
+    }
+
+    /// Completes what the app registered: the built-in `refresh` works on the entries of every
+    /// registered source but `disk`, and on remote entries. The connector actions are added when
+    /// the app has a connector.
+    pub(crate) fn finish(&mut self) {
+        let connectors: Vec<String> = self
+            .connectors
+            .iter()
+            .map(|connector| connector.name().to_owned())
+            .collect();
+        let items: Vec<String> = self
+            .sources
+            .iter()
+            .map(|source| source.name().to_owned())
+            .filter(|name| name != "disk")
+            .chain(connectors.iter().cloned())
+            .collect();
+        for action in self.actions.iter_mut().filter(|action| action.for_items) {
+            action.info.sources.clone_from(&items);
+        }
+        if connectors.is_empty() {
+            self.actions.retain(|action| !action.for_remote);
+        } else {
+            for action in self.actions.iter_mut().filter(|action| action.for_remote) {
+                action.info.sources.clone_from(&connectors);
+            }
         }
     }
 
@@ -110,6 +213,14 @@ impl Registry {
             .ok_or_else(|| Error::UnknownSource(name.to_owned()))
     }
 
+    /// The registered connector named `name`, such as `graph`.
+    pub(crate) fn connector(&self, name: &str) -> Result<&SharedConnector> {
+        self.connectors
+            .iter()
+            .find(|connector| connector.name() == name)
+            .ok_or_else(|| Error::UnknownConnector(name.to_owned()))
+    }
+
     /// The first registered source that recognizes `url`. Specific sources, such as YouTube, come
     /// before [`Link`](crate::sources::Link), whatever the order they were registered in.
     pub(crate) fn source_for_url(&self, url: &str) -> Result<(&SharedSource, String)> {
@@ -132,6 +243,46 @@ impl Registry {
         self.records.iter().find(|record| record.name == name)
     }
 
+    /// The title and URL of the model `key` of the type `model_type`, if the type is registered
+    /// and the model exists.
+    pub(crate) async fn record(&self, model_type: &str, key: &str) -> Result<Option<RecordInfo>> {
+        match self.record_type(model_type) {
+            Some(record) => Ok((record.find)(key.to_owned()).await?),
+            None => Ok(None),
+        }
+    }
+
+    pub(crate) fn role(&self, model_type: &str, name: &str) -> Option<&Role> {
+        self.roles
+            .iter()
+            .find(|role| role.model_type == model_type && role.name == name)
+            .map(|role| &role.role)
+    }
+
+    pub(crate) fn action(&self, name: &str) -> Option<&ServerAction> {
+        self.actions.iter().find(|action| action.info.name == name)
+    }
+
+    /// The kind of a file, from the app's `kind_of` or from [`Kind::detect`].
+    pub(crate) fn kind_of(&self, mime: &str, name: &str) -> Kind {
+        match &self.kind_of {
+            Some(kind_of) => kind_of(mime, name),
+            None => Kind::detect(mime, name),
+        }
+    }
+
+    /// The path on the disk of the file `name` of an entry, such as `original.pdf`: from the
+    /// app's layout or `{CABINET_DIRECTORY}/{id}/{name}`, inside the tenant's directory `root`.
+    pub(crate) fn layout(&self, root: &str, entry: &LayoutEntry<'_>, name: &str) -> String {
+        let path = if let Some(layout) = &self.layout {
+            layout(entry, name)
+        } else {
+            let directory = CabinetConfig::current().directory;
+            crate::tables::join(directory.trim_matches('/'), &format!("{}/{name}", entry.id))
+        };
+        crate::tables::join(root, path.trim_matches('/'))
+    }
+
     /// What `path` is, if code declares it.
     pub(crate) fn fixed(&self, path: &FolderPath) -> Option<Fixed> {
         if path.is_root() {
@@ -141,35 +292,38 @@ impl Registry {
             if mount.base.is_within(path) {
                 return Some(Fixed::Structure);
             }
-            let Some(rest) = relative(path, &mount.base) else {
-                continue;
-            };
-            let segments: Vec<&str> = rest.split('/').collect();
-            let folder_segment = match (&mount.model, segments.as_slice()) {
-                (Some(_), [key]) => {
-                    return Some(Fixed::Model { key: (*key).to_owned() });
+            match mount_child(mount, path) {
+                Some(MountChild::Model(key)) => return Some(Fixed::Model { key }),
+                Some(MountChild::Folder(folder)) => {
+                    return Some(Fixed::Folder {
+                        label: folder.label,
+                        rules: folder.rules.clone(),
+                    });
                 }
-                (Some(_), [_, segment]) | (None, [segment]) => *segment,
-                _ => continue,
-            };
-            if let Some(folder) = find(&mount.folders.folders, folder_segment) {
-                return Some(Fixed::Folder {
-                    label: folder.label,
-                    rules: folder.rules.clone(),
-                });
+                None => {}
             }
         }
         None
     }
 
+    /// The nearest fixed folder at or above `path`.
+    pub(crate) fn nearest_fixed(&self, path: &FolderPath) -> Option<&FixedFolder> {
+        std::iter::once(path.clone())
+            .chain(path.ancestors().into_iter().skip(1))
+            .find_map(|candidate| {
+                self.mounts
+                    .iter()
+                    .find_map(|mount| match mount_child(mount, &candidate) {
+                        Some(MountChild::Folder(folder)) => Some(folder),
+                        _ => None,
+                    })
+            })
+    }
+
     /// The rules of the nearest fixed folder at or above `path`, or rules that accept anything.
     pub(crate) fn fixed_rules(&self, path: &FolderPath) -> Rules {
-        for candidate in std::iter::once(path.clone()).chain(path.ancestors().into_iter().skip(1)) {
-            if let Some(Fixed::Folder { rules, .. }) = self.fixed(&candidate) {
-                return rules;
-            }
-        }
-        Rules::default()
+        self.nearest_fixed(path)
+            .map_or_else(Rules::default, |folder| folder.rules.clone())
     }
 
     /// The folders that code declares in `path`, with their labels. Model folders come from
@@ -237,9 +391,18 @@ impl Registry {
     pub(crate) fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         for mount in &self.mounts {
+            if mount.base.is_reserved() {
+                problems.push(format!(
+                    "`{}` has a segment that starts with `@`, which is reserved for feeds",
+                    mount.base
+                ));
+            }
             let mut seen = Vec::new();
             for folder in &mount.folders.folders {
-                if crate::path::segment_problem(folder.segment).is_some() || folder.segment.contains('/') {
+                if crate::path::segment_problem(folder.segment).is_some()
+                    || folder.segment.contains('/')
+                    || folder.segment.starts_with('@')
+                {
                     problems.push(format!(
                         "the fixed folder `{}` in `{}` isn't a valid name",
                         folder.segment, mount.base
@@ -277,8 +440,66 @@ impl Registry {
                 }
             }
         }
+        for role in &self.roles {
+            for source in &role.role.rules.sources {
+                if self.source(source).is_err() {
+                    problems.push(format!(
+                        "the role `{}` of `{}` accepts the source `{source}`, which isn't registered",
+                        role.name, role.model_type
+                    ));
+                }
+            }
+        }
+        for action in &self.actions {
+            if action.handler.is_none() {
+                problems.push(format!(
+                    "the action `{}` has no handler: add `.handle(...)`",
+                    action.info.name
+                ));
+            }
+        }
+        for connector in &self.connectors {
+            let name = connector.name();
+            if name.is_empty()
+                || name.len() > 32
+                || !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            {
+                problems.push(format!(
+                    "the connector `{name}` needs a name of 1 to 32 lowercase letters, digits, or `-`"
+                ));
+            }
+        }
         problems
     }
+
+    /// The disks that fixed folders name, for the boot check.
+    pub(crate) fn folder_disks(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.mounts
+            .iter()
+            .flat_map(|mount| mount.folders.folders.iter().filter_map(|folder| folder.disk))
+    }
+}
+
+enum MountChild<'a> {
+    Model(String),
+    Folder(&'a FixedFolder),
+}
+
+/// What `path` is in `mount`: a model's folder, or a fixed folder.
+fn mount_child<'a>(mount: &'a Mount, path: &FolderPath) -> Option<MountChild<'a>> {
+    let rest = relative(path, &mount.base)?;
+    let segments: Vec<&str> = rest.split('/').collect();
+    let segment = match (&mount.model, segments.as_slice()) {
+        (Some(_), [key]) => return Some(MountChild::Model((*key).to_owned())),
+        (Some(_), [_, segment]) | (None, [segment]) => *segment,
+        _ => return None,
+    };
+    mount
+        .folders
+        .folders
+        .iter()
+        .find(|folder| folder.segment == segment)
+        .map(MountChild::Folder)
 }
 
 fn push_folders(push: &mut impl FnMut(DeclaredChild), path: &FolderPath, folders: &[FixedFolder]) {
@@ -292,10 +513,6 @@ fn push_folders(push: &mut impl FnMut(DeclaredChild), path: &FolderPath, folders
             },
         });
     }
-}
-
-fn find<'a>(folders: &'a [FixedFolder], segment: &str) -> Option<&'a FixedFolder> {
-    folders.iter().find(|folder| folder.segment == segment)
 }
 
 /// `path` relative to `base`, if it lies strictly inside it.
@@ -329,13 +546,26 @@ impl fmt::Debug for Registry {
                 &self.mounts.iter().map(|mount| mount.base.as_str()).collect::<Vec<_>>(),
             )
             .field("sources", &self.sources)
+            .field(
+                "connectors",
+                &self.connectors.iter().map(|c| c.name()).collect::<Vec<_>>(),
+            )
             .field("transformer", &self.transformer)
             .field("authorizer", &self.authorizer.is_some())
+            .field("roles", &self.roles)
+            .field(
+                "actions",
+                &self
+                    .actions
+                    .iter()
+                    .map(|action| action.info.name.as_str())
+                    .collect::<Vec<_>>(),
+            )
             .finish_non_exhaustive()
     }
 }
 
 /// The registry of the running app.
-pub(crate) async fn registry() -> Result<Registry> {
-    Ok((*laravel::resolve::<Registry>().await?).clone())
+pub(crate) async fn registry() -> Result<Arc<Registry>> {
+    Ok(laravel::resolve::<Registry>().await?.into())
 }

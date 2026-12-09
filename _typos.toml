@@ -21,3 +21,5 @@ extend-exclude = [
 [default.extend-words]
 # The OpenDocument Format.
 ODF = "ODF"
+# The German labels example in react/README.md.
+Ordner = "Ordner"

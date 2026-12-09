@@ -193,3 +193,21 @@ async fn code_can_add_to_folders_that_no_one_created(_app: Application) -> larav
     assert_eq!(year.folders[0].name, "2026");
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn paths_inside_a_folder_match_case_and_underscores_exactly(_app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let upper = Folder::root().create("Docs").await?;
+    let lower = Folder::root().create("docs").await?;
+    let similar = Folder::root().create("a-b").await?;
+    let kept = lower.create("inner").await?.add_bytes("kept.txt", "kept").await?;
+    let also_kept = similar.create("inner").await?.add_bytes("kept.txt", "kept").await?;
+    upper.create("inner").await?.add_bytes("gone.txt", "gone").await?;
+    Folder::root().create("a_b").await?.delete().await?;
+
+    upper.delete().await?;
+    assert!(cabinet::Entry::find(&kept.id).await?.is_some());
+    assert!(cabinet::Entry::find(&also_kept.id).await?.is_some());
+    assert!(Folder::parse("docs/inner")?.list().await.is_ok());
+    Ok(())
+}

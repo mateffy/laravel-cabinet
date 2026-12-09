@@ -95,6 +95,20 @@ impl FolderPath {
         self.0.split('/').filter(|segment| !segment.is_empty())
     }
 
+    /// Whether a segment starts with `@`. Such segments are reserved for feeds: users and code
+    /// can't make folders or add entries there.
+    pub fn is_reserved(&self) -> bool {
+        self.segments().any(|segment| segment.starts_with('@'))
+    }
+
+    /// The path, or an error when it is [reserved](Self::is_reserved).
+    pub(crate) fn writable(&self) -> Result<&Self> {
+        if self.is_reserved() {
+            return Err(Error::invalid_path(self.as_str(), RESERVED));
+        }
+        Ok(self)
+    }
+
     /// Whether this folder is `ancestor` or lies inside it.
     pub fn is_within(&self, ancestor: &Self) -> bool {
         ancestor.is_root() || self == ancestor || self.0.starts_with(&format!("{}/", ancestor.0))
@@ -128,6 +142,9 @@ impl FolderPath {
     }
 }
 
+/// Why a path with a segment that starts with `@` can't take new folders or entries.
+pub(crate) const RESERVED: &str = "a segment that starts with `@` is reserved";
+
 /// Why `segment` can't be a folder or entry name, if it can't.
 pub(crate) fn segment_problem(segment: &str) -> Option<&'static str> {
     if segment.is_empty() {
@@ -155,6 +172,15 @@ pub(crate) fn check_name(name: &str) -> Result<String> {
         return Err(Error::invalid_path(name, reason));
     }
     Ok(name.to_owned())
+}
+
+/// Checks the name of a new folder: a name, and not reserved.
+pub(crate) fn check_folder_name(name: &str) -> Result<String> {
+    let name = check_name(name)?;
+    if name.starts_with('@') {
+        return Err(Error::invalid_path(name, RESERVED));
+    }
+    Ok(name)
 }
 
 fn sanitize(segment: &str) -> String {

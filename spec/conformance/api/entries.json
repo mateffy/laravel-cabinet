@@ -1,0 +1,634 @@
+{
+  "name": "entries",
+  "app": {
+    "model": "contact",
+    "authorizer": "allow-all"
+  },
+  "steps": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/1/documents"
+          },
+          "file": {
+            "name": "offer.pdf",
+            "content_hex": "255044462d312e340a312030206f626a203c3c203e3e20656e646f626a0a747261696c6572203c3c203e3e0a2525454f460a"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "folder": "contacts/1/documents",
+          "name": "offer.pdf",
+          "kind": "pdf",
+          "source": "disk",
+          "size": 50,
+          "mime": "application/pdf",
+          "url": "/cabinet/entries/{{pdf}}/content",
+          "download_url": "/cabinet/entries/{{pdf}}/download",
+          "variants": {},
+          "preview": {
+            "type": "pdf",
+            "url": "/cabinet/entries/{{pdf}}/content"
+          },
+          "info": {
+            "title": null,
+            "author": null,
+            "thumbnail": null,
+            "duration": null,
+            "url": null
+          },
+          "position": 0,
+          "created_at": "<time>",
+          "sync": null,
+          "extra": {}
+        },
+        "replaced": []
+      },
+      "capture": {
+        "pdf": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/1/photos"
+          },
+          "file": {
+            "name": "photo.png",
+            "content_hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "folder": "contacts/1/photos",
+          "name": "photo.png",
+          "kind": "image",
+          "source": "disk",
+          "size": 69,
+          "mime": "image/png",
+          "url": "/cabinet/entries/{{photo}}/content",
+          "download_url": "/cabinet/entries/{{photo}}/download",
+          "variants": {
+            "thumb": "/cabinet/entries/{{photo}}/variants/thumb"
+          },
+          "preview": {
+            "type": "image",
+            "url": "/cabinet/entries/{{photo}}/content"
+          },
+          "info": {
+            "title": null,
+            "author": null,
+            "thumbnail": null,
+            "duration": null,
+            "url": null
+          },
+          "position": 0,
+          "created_at": "<time>",
+          "sync": null,
+          "extra": {}
+        },
+        "replaced": []
+      },
+      "capture": {
+        "photo": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/1/photos"
+          },
+          "file": {
+            "name": "second.png",
+            "content_hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "folder": "contacts/1/photos",
+          "name": "second.png",
+          "kind": "image",
+          "source": "disk",
+          "size": 69,
+          "mime": "image/png",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": [
+          "{{photo}}"
+        ]
+      },
+      "capture": {
+        "second": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/links",
+        "body": {
+          "folder": "contacts/1",
+          "url": "https://example.com/report",
+          "name": "The report",
+          "id": "<any>",
+          "kind": "<any>",
+          "source": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "folder": "contacts/1",
+          "name": "The report",
+          "kind": "link",
+          "source": "link",
+          "size": null,
+          "mime": null,
+          "url": "https://example.com/report",
+          "download_url": null,
+          "variants": {},
+          "preview": {
+            "type": "link",
+            "url": "https://example.com/report"
+          },
+          "info": {
+            "title": "example.com/report",
+            "author": null,
+            "thumbnail": null,
+            "duration": null,
+            "url": "https://example.com/report"
+          },
+          "position": 0,
+          "created_at": "<time>",
+          "sync": null,
+          "extra": {}
+        },
+        "replaced": []
+      },
+      "capture": {
+        "link": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{link}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": {
+          "id": "{{link}}",
+          "name": "The report",
+          "kind": "link",
+          "source": "link",
+          "folder": "contacts/1",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "references": []
+      }
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/cabinet/entries/{{link}}",
+        "body": {
+          "name": "Quarterly report"
+        }
+      },
+      "status": 200,
+      "json": {
+        "id": "{{link}}",
+        "name": "Quarterly report",
+        "folder": "contacts/1",
+        "kind": "<any>",
+        "source": "<any>",
+        "size": "<any>",
+        "mime": "<any>",
+        "url": "<any>",
+        "download_url": "<any>",
+        "variants": "<any>",
+        "preview": "<any>",
+        "info": "<any>",
+        "position": "<any>",
+        "created_at": "<any>",
+        "sync": "<any>",
+        "extra": "<any>"
+      }
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/cabinet/entries/{{pdf}}",
+        "body": {
+          "folder": "contacts/1/photos"
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "this folder accepts image, not pdf"
+      }
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/cabinet/entries/{{pdf}}",
+        "body": {
+          "folder": "contacts/2"
+        }
+      },
+      "status": 200,
+      "json": {
+        "id": "{{pdf}}",
+        "folder": "contacts/2",
+        "name": "offer.pdf",
+        "kind": "<any>",
+        "source": "<any>",
+        "size": "<any>",
+        "mime": "<any>",
+        "url": "<any>",
+        "download_url": "<any>",
+        "variants": "<any>",
+        "preview": "<any>",
+        "info": "<any>",
+        "position": "<any>",
+        "created_at": "<any>",
+        "sync": "<any>",
+        "extra": "<any>"
+      }
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/cabinet/entries/{{pdf}}",
+        "body": {
+          "to_root": true
+        }
+      },
+      "status": 200,
+      "json": {
+        "id": "{{pdf}}",
+        "folder": "",
+        "name": "<any>",
+        "kind": "<any>",
+        "source": "<any>",
+        "size": "<any>",
+        "mime": "<any>",
+        "url": "<any>",
+        "download_url": "<any>",
+        "variants": "<any>",
+        "preview": "<any>",
+        "info": "<any>",
+        "position": "<any>",
+        "created_at": "<any>",
+        "sync": "<any>",
+        "extra": "<any>"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/2/documents"
+          },
+          "file": {
+            "name": "a.pdf",
+            "content_hex": "255044462d312e340a312030206f626a203c3c203e3e20656e646f626a0a747261696c6572203c3c203e3e0a2525454f460a"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "a.pdf",
+          "position": 0,
+          "folder": "<any>",
+          "kind": "<any>",
+          "source": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "a": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/2/documents"
+          },
+          "file": {
+            "name": "b.pdf",
+            "content_hex": "255044462d312e340a312030206f626a203c3c203e3e20656e646f626a0a747261696c6572203c3c203e3e0a2525454f460a"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "b.pdf",
+          "position": 1,
+          "folder": "<any>",
+          "kind": "<any>",
+          "source": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "b": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/cabinet/entries/{{b}}",
+        "body": {
+          "position": 0
+        }
+      },
+      "status": 200,
+      "json": {
+        "id": "{{b}}",
+        "position": 0,
+        "folder": "<any>",
+        "name": "<any>",
+        "kind": "<any>",
+        "source": "<any>",
+        "size": "<any>",
+        "mime": "<any>",
+        "url": "<any>",
+        "download_url": "<any>",
+        "variants": "<any>",
+        "preview": "<any>",
+        "info": "<any>",
+        "created_at": "<any>",
+        "sync": "<any>",
+        "extra": "<any>"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "contacts/2/documents"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "contacts/2/documents",
+          "name": "documents",
+          "label": "Documents",
+          "kind": "fixed",
+          "editable": false
+        },
+        "entries": [
+          {
+            "id": "{{b}}",
+            "name": "b.pdf",
+            "position": 0,
+            "folder": "<any>",
+            "kind": "<any>",
+            "source": "<any>",
+            "size": "<any>",
+            "mime": "<any>",
+            "url": "<any>",
+            "download_url": "<any>",
+            "variants": "<any>",
+            "preview": "<any>",
+            "info": "<any>",
+            "created_at": "<any>",
+            "sync": "<any>",
+            "extra": "<any>"
+          },
+          {
+            "id": "{{a}}",
+            "name": "a.pdf",
+            "position": 1,
+            "folder": "<any>",
+            "kind": "<any>",
+            "source": "<any>",
+            "size": "<any>",
+            "mime": "<any>",
+            "url": "<any>",
+            "download_url": "<any>",
+            "variants": "<any>",
+            "preview": "<any>",
+            "info": "<any>",
+            "created_at": "<any>",
+            "sync": "<any>",
+            "extra": "<any>"
+          }
+        ],
+        "remote": [],
+        "cursor": null,
+        "breadcrumbs": "<any>",
+        "folders": "<any>",
+        "actions": "<any>",
+        "rules": "<any>"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries/{{second}}/duplicates",
+        "body": {
+          "folder": "contacts/1"
+        }
+      },
+      "status": 201,
+      "json": {
+        "id": "<id>",
+        "name": "second.png",
+        "folder": "contacts/1",
+        "kind": "image",
+        "source": "disk",
+        "size": 69,
+        "mime": "<any>",
+        "url": "<any>",
+        "download_url": "<any>",
+        "variants": "<any>",
+        "preview": "<any>",
+        "info": "<any>",
+        "position": "<any>",
+        "created_at": "<any>",
+        "sync": "<any>",
+        "extra": "<any>"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries/{{second}}/duplicates",
+        "body": {
+          "folder": "contacts/1/documents"
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "this folder accepts document, pdf, text, not image"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{pdf}}/content"
+      },
+      "status": 200,
+      "body": "%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n"
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{pdf}}/download"
+      },
+      "status": 200,
+      "body": "%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n"
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{second}}/variants/thumb"
+      },
+      "status": 200
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{second}}/variants/huge"
+      },
+      "status": 404,
+      "json": {
+        "message": "no variant `huge`"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/attach",
+        "body": {
+          "key": "1",
+          "role": "contract",
+          "entries": [
+            "{{pdf}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/cabinet/entries/{{pdf}}"
+      },
+      "status": 409,
+      "json": {
+        "message": "this entry is used by Acme Corp as contract"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/detach",
+        "body": {
+          "key": "1",
+          "role": "contract",
+          "entries": [
+            "{{pdf}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/cabinet/entries/{{pdf}}"
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{pdf}}"
+      },
+      "status": 404,
+      "json": {
+        "message": "no entry `{{pdf}}`"
+      }
+    }
+  ]
+}

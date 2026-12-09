@@ -1,0 +1,953 @@
+{
+  "description": "Variants (specification section 7). `sizes`: the size an image is resized to, the crop box after that (cover only, centered, integer division), and the output size. `formats`: the output format of a variant from its own format and the original's (null: not a variant format, such as GIF); the native transformer writes WebP for AVIF. Quality is 82 when a variant gives none. `urls`: imgproxy URLs at `imgproxy_base` (unsigned, and signed with `imgproxy_key` and `imgproxy_salt`), and Cloudflare URLs for the zone `https://example.com`.",
+  "sizes": [
+    {
+      "spec": "original",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        1000,
+        500
+      ],
+      "crop": null,
+      "output": [
+        1000,
+        500
+      ]
+    },
+    {
+      "spec": "original",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        500,
+        1000
+      ],
+      "crop": null,
+      "output": [
+        500,
+        1000
+      ]
+    },
+    {
+      "spec": "original",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        1001,
+        667
+      ],
+      "crop": null,
+      "output": [
+        1001,
+        667
+      ]
+    },
+    {
+      "spec": "original",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        100,
+        50
+      ],
+      "crop": null,
+      "output": [
+        100,
+        50
+      ]
+    },
+    {
+      "spec": "original",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        1,
+        1
+      ],
+      "crop": null,
+      "output": [
+        1,
+        1
+      ]
+    },
+    {
+      "spec": "cover(320, 320)",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        640,
+        320
+      ],
+      "crop": {
+        "x": 160,
+        "y": 0,
+        "width": 320,
+        "height": 320
+      },
+      "output": [
+        320,
+        320
+      ]
+    },
+    {
+      "spec": "cover(320, 320)",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        320,
+        640
+      ],
+      "crop": {
+        "x": 0,
+        "y": 160,
+        "width": 320,
+        "height": 320
+      },
+      "output": [
+        320,
+        320
+      ]
+    },
+    {
+      "spec": "cover(320, 320)",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        480,
+        320
+      ],
+      "crop": {
+        "x": 80,
+        "y": 0,
+        "width": 320,
+        "height": 320
+      },
+      "output": [
+        320,
+        320
+      ]
+    },
+    {
+      "spec": "cover(320, 320)",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        640,
+        320
+      ],
+      "crop": {
+        "x": 160,
+        "y": 0,
+        "width": 320,
+        "height": 320
+      },
+      "output": [
+        320,
+        320
+      ]
+    },
+    {
+      "spec": "cover(320, 320)",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        320,
+        320
+      ],
+      "crop": null,
+      "output": [
+        320,
+        320
+      ]
+    },
+    {
+      "spec": "cover(1200, 400)",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        1200,
+        600
+      ],
+      "crop": {
+        "x": 0,
+        "y": 100,
+        "width": 1200,
+        "height": 400
+      },
+      "output": [
+        1200,
+        400
+      ]
+    },
+    {
+      "spec": "cover(1200, 400)",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        1200,
+        2400
+      ],
+      "crop": {
+        "x": 0,
+        "y": 1000,
+        "width": 1200,
+        "height": 400
+      },
+      "output": [
+        1200,
+        400
+      ]
+    },
+    {
+      "spec": "cover(1200, 400)",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        1200,
+        800
+      ],
+      "crop": {
+        "x": 0,
+        "y": 200,
+        "width": 1200,
+        "height": 400
+      },
+      "output": [
+        1200,
+        400
+      ]
+    },
+    {
+      "spec": "cover(1200, 400)",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        1200,
+        600
+      ],
+      "crop": {
+        "x": 0,
+        "y": 100,
+        "width": 1200,
+        "height": 400
+      },
+      "output": [
+        1200,
+        400
+      ]
+    },
+    {
+      "spec": "cover(1200, 400)",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        1200,
+        1200
+      ],
+      "crop": {
+        "x": 0,
+        "y": 400,
+        "width": 1200,
+        "height": 400
+      },
+      "output": [
+        1200,
+        400
+      ]
+    },
+    {
+      "spec": "contain(300, 300)",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        300,
+        150
+      ],
+      "crop": null,
+      "output": [
+        300,
+        150
+      ]
+    },
+    {
+      "spec": "contain(300, 300)",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        150,
+        300
+      ],
+      "crop": null,
+      "output": [
+        150,
+        300
+      ]
+    },
+    {
+      "spec": "contain(300, 300)",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        300,
+        200
+      ],
+      "crop": null,
+      "output": [
+        300,
+        200
+      ]
+    },
+    {
+      "spec": "contain(300, 300)",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        100,
+        50
+      ],
+      "crop": null,
+      "output": [
+        100,
+        50
+      ]
+    },
+    {
+      "spec": "contain(300, 300)",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        1,
+        1
+      ],
+      "crop": null,
+      "output": [
+        1,
+        1
+      ]
+    },
+    {
+      "spec": "contain(3000, 3000)",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        1000,
+        500
+      ],
+      "crop": null,
+      "output": [
+        1000,
+        500
+      ]
+    },
+    {
+      "spec": "contain(3000, 3000)",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        500,
+        1000
+      ],
+      "crop": null,
+      "output": [
+        500,
+        1000
+      ]
+    },
+    {
+      "spec": "contain(3000, 3000)",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        1001,
+        667
+      ],
+      "crop": null,
+      "output": [
+        1001,
+        667
+      ]
+    },
+    {
+      "spec": "contain(3000, 3000)",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        100,
+        50
+      ],
+      "crop": null,
+      "output": [
+        100,
+        50
+      ]
+    },
+    {
+      "spec": "contain(3000, 3000)",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        1,
+        1
+      ],
+      "crop": null,
+      "output": [
+        1,
+        1
+      ]
+    },
+    {
+      "spec": "fill(300, 100)",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        300,
+        100
+      ],
+      "crop": null,
+      "output": [
+        300,
+        100
+      ]
+    },
+    {
+      "spec": "fill(300, 100)",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        300,
+        100
+      ],
+      "crop": null,
+      "output": [
+        300,
+        100
+      ]
+    },
+    {
+      "spec": "fill(300, 100)",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        300,
+        100
+      ],
+      "crop": null,
+      "output": [
+        300,
+        100
+      ]
+    },
+    {
+      "spec": "fill(300, 100)",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        300,
+        100
+      ],
+      "crop": null,
+      "output": [
+        300,
+        100
+      ]
+    },
+    {
+      "spec": "fill(300, 100)",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        300,
+        100
+      ],
+      "crop": null,
+      "output": [
+        300,
+        100
+      ]
+    },
+    {
+      "spec": "width(200)",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        200,
+        100
+      ],
+      "crop": null,
+      "output": [
+        200,
+        100
+      ]
+    },
+    {
+      "spec": "width(200)",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        200,
+        400
+      ],
+      "crop": null,
+      "output": [
+        200,
+        400
+      ]
+    },
+    {
+      "spec": "width(200)",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        200,
+        133
+      ],
+      "crop": null,
+      "output": [
+        200,
+        133
+      ]
+    },
+    {
+      "spec": "width(200)",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        100,
+        50
+      ],
+      "crop": null,
+      "output": [
+        100,
+        50
+      ]
+    },
+    {
+      "spec": "width(200)",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        1,
+        1
+      ],
+      "crop": null,
+      "output": [
+        1,
+        1
+      ]
+    },
+    {
+      "spec": "width(4000)",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        1000,
+        500
+      ],
+      "crop": null,
+      "output": [
+        1000,
+        500
+      ]
+    },
+    {
+      "spec": "width(4000)",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        500,
+        1000
+      ],
+      "crop": null,
+      "output": [
+        500,
+        1000
+      ]
+    },
+    {
+      "spec": "width(4000)",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        1001,
+        667
+      ],
+      "crop": null,
+      "output": [
+        1001,
+        667
+      ]
+    },
+    {
+      "spec": "width(4000)",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        100,
+        50
+      ],
+      "crop": null,
+      "output": [
+        100,
+        50
+      ]
+    },
+    {
+      "spec": "width(4000)",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        1,
+        1
+      ],
+      "crop": null,
+      "output": [
+        1,
+        1
+      ]
+    },
+    {
+      "spec": "height(100)",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        200,
+        100
+      ],
+      "crop": null,
+      "output": [
+        200,
+        100
+      ]
+    },
+    {
+      "spec": "height(100)",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        50,
+        100
+      ],
+      "crop": null,
+      "output": [
+        50,
+        100
+      ]
+    },
+    {
+      "spec": "height(100)",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        150,
+        100
+      ],
+      "crop": null,
+      "output": [
+        150,
+        100
+      ]
+    },
+    {
+      "spec": "height(100)",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        100,
+        50
+      ],
+      "crop": null,
+      "output": [
+        100,
+        50
+      ]
+    },
+    {
+      "spec": "height(100)",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        1,
+        1
+      ],
+      "crop": null,
+      "output": [
+        1,
+        1
+      ]
+    },
+    {
+      "spec": "cover(333, 333)",
+      "original": [
+        1000,
+        500
+      ],
+      "resize": [
+        666,
+        333
+      ],
+      "crop": {
+        "x": 166,
+        "y": 0,
+        "width": 333,
+        "height": 333
+      },
+      "output": [
+        333,
+        333
+      ]
+    },
+    {
+      "spec": "cover(333, 333)",
+      "original": [
+        500,
+        1000
+      ],
+      "resize": [
+        333,
+        666
+      ],
+      "crop": {
+        "x": 0,
+        "y": 166,
+        "width": 333,
+        "height": 333
+      },
+      "output": [
+        333,
+        333
+      ]
+    },
+    {
+      "spec": "cover(333, 333)",
+      "original": [
+        1001,
+        667
+      ],
+      "resize": [
+        500,
+        333
+      ],
+      "crop": {
+        "x": 83,
+        "y": 0,
+        "width": 333,
+        "height": 333
+      },
+      "output": [
+        333,
+        333
+      ]
+    },
+    {
+      "spec": "cover(333, 333)",
+      "original": [
+        100,
+        50
+      ],
+      "resize": [
+        666,
+        333
+      ],
+      "crop": {
+        "x": 166,
+        "y": 0,
+        "width": 333,
+        "height": 333
+      },
+      "output": [
+        333,
+        333
+      ]
+    },
+    {
+      "spec": "cover(333, 333)",
+      "original": [
+        1,
+        1
+      ],
+      "resize": [
+        333,
+        333
+      ],
+      "crop": null,
+      "output": [
+        333,
+        333
+      ]
+    }
+  ],
+  "formats": [
+    {
+      "format": null,
+      "original": "jpeg",
+      "output": "jpeg",
+      "native": "jpeg",
+      "extension": "jpg",
+      "mime": "image/jpeg"
+    },
+    {
+      "format": null,
+      "original": "png",
+      "output": "png",
+      "native": "png",
+      "extension": "png",
+      "mime": "image/png"
+    },
+    {
+      "format": null,
+      "original": null,
+      "output": "png",
+      "native": "png",
+      "extension": "png",
+      "mime": "image/png"
+    },
+    {
+      "format": "webp",
+      "original": "jpeg",
+      "output": "webp",
+      "native": "webp",
+      "extension": "webp",
+      "mime": "image/webp"
+    },
+    {
+      "format": "avif",
+      "original": "png",
+      "output": "avif",
+      "native": "webp",
+      "extension": "webp",
+      "mime": "image/webp"
+    }
+  ],
+  "imgproxy_base": "https://img.example.com",
+  "imgproxy_key": "943b421c9eb07c830af81030552c86009268de4e532ba2ee2eab8247c6da0881",
+  "imgproxy_salt": "520f986b998545b4785e0defbc4f3c1203f22de2374a3d53cb7a7fe9fea309c5",
+  "urls": [
+    {
+      "spec": "cover(320, 320)",
+      "format": "webp",
+      "quality": null,
+      "original": "https://app.example.com/storage/cabinet/01jf8q/original.jpg",
+      "imgproxy": "https://img.example.com/insecure/rs:fill:320:320/aHR0cHM6Ly9hcHAuZXhhbXBsZS5jb20vc3RvcmFnZS9jYWJpbmV0LzAxamY4cS9vcmlnaW5hbC5qcGc.webp",
+      "imgproxy_signed": "https://img.example.com/Gt27Vbob29CAJMAQ_WjHaCqdAkTUC6MZGtoNpJTfDG8/rs:fill:320:320/aHR0cHM6Ly9hcHAuZXhhbXBsZS5jb20vc3RvcmFnZS9jYWJpbmV0LzAxamY4cS9vcmlnaW5hbC5qcGc.webp",
+      "cloudflare": "https://example.com/cdn-cgi/image/width=320,height=320,fit=cover,format=webp/https://app.example.com/storage/cabinet/01jf8q/original.jpg"
+    },
+    {
+      "spec": "contain(1200, 1200)",
+      "format": "jpeg",
+      "quality": 70,
+      "original": "https://app.example.com/storage/cabinet/01jf8q/original.jpg",
+      "imgproxy": "https://img.example.com/insecure/rs:fit:1200:1200/q:70/aHR0cHM6Ly9hcHAuZXhhbXBsZS5jb20vc3RvcmFnZS9jYWJpbmV0LzAxamY4cS9vcmlnaW5hbC5qcGc.jpeg",
+      "imgproxy_signed": "https://img.example.com/JB9JjwguYopzcqxt_d9rRh_zqc1ylCImsDZoL7oi5gg/rs:fit:1200:1200/q:70/aHR0cHM6Ly9hcHAuZXhhbXBsZS5jb20vc3RvcmFnZS9jYWJpbmV0LzAxamY4cS9vcmlnaW5hbC5qcGc.jpeg",
+      "cloudflare": "https://example.com/cdn-cgi/image/width=1200,height=1200,fit=scale-down,format=jpeg,quality=70/https://app.example.com/storage/cabinet/01jf8q/original.jpg"
+    },
+    {
+      "spec": "fill(300, 100)",
+      "format": null,
+      "quality": null,
+      "original": "https://app.example.com/storage/cabinet/01jf8q/original.jpg",
+      "imgproxy": "https://img.example.com/insecure/rs:force:300:100/aHR0cHM6Ly9hcHAuZXhhbXBsZS5jb20vc3RvcmFnZS9jYWJpbmV0LzAxamY4cS9vcmlnaW5hbC5qcGc",
+      "imgproxy_signed": "https://img.example.com/ny_HyKpBFizO-Kz4pxJLgGBxZ0xSP7aNAb0jgBmx93g/rs:force:300:100/aHR0cHM6Ly9hcHAuZXhhbXBsZS5jb20vc3RvcmFnZS9jYWJpbmV0LzAxamY4cS9vcmlnaW5hbC5qcGc",
+      "cloudflare": "https://example.com/cdn-cgi/image/width=300,height=100,fit=pad/https://app.example.com/storage/cabinet/01jf8q/original.jpg"
+    },
+    {
+      "spec": "width(1920)",
+      "format": null,
+      "quality": null,
+      "original": "https://app.example.com/storage/cabinet/01jf8q/original.jpg",
+      "imgproxy": "https://img.example.com/insecure/rs:fit:1920:0/aHR0cHM6Ly9hcHAuZXhhbXBsZS5jb20vc3RvcmFnZS9jYWJpbmV0LzAxamY4cS9vcmlnaW5hbC5qcGc",
+      "imgproxy_signed": "https://img.example.com/TlwPBssX-5BvgjJBhI7RkYTXBRL41srR9dK0GVb4J90/rs:fit:1920:0/aHR0cHM6Ly9hcHAuZXhhbXBsZS5jb20vc3RvcmFnZS9jYWJpbmV0LzAxamY4cS9vcmlnaW5hbC5qcGc",
+      "cloudflare": "https://example.com/cdn-cgi/image/width=1920,fit=scale-down/https://app.example.com/storage/cabinet/01jf8q/original.jpg"
+    }
+  ]
+}

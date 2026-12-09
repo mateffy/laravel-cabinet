@@ -1,6 +1,6 @@
 # `taplo fmt`: formatting of TOML files.
 
-exclude = ["**/target/**", "**/node_modules/**"]
+exclude = ["**/target/**", "**/node_modules/**", "**/vendor/**"]
 
 [formatting]
 align_comments = false

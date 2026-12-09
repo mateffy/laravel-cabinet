@@ -1,41 +1,30 @@
 use std::collections::BTreeMap;
 
-use laravel::db::{self, col, values};
 use laravel::http::UploadedFile;
 use laravel::storage::Disk;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::tables::{self, FILES, table};
-use crate::{Kind, Result, Timestamp};
+use crate::registry::Registry;
+use crate::tables::{self, Location};
+use crate::{FolderPath, Kind, Result};
 
-/// A file stored on a disk. One file can be in several folders: each place is an
-/// [`Entry`](crate::Entry), and the file is deleted with its last entry.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// The bytes of an entry on a disk: the original and the variants made from it. Each entry owns
+/// its bytes: no two entries have the same file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredFile {
-    /// Its ID, a ULID.
-    pub id: String,
     /// The disk it is on.
     pub disk: String,
-    /// Its path on the disk.
+    /// The path of the original on the disk.
     pub path: String,
-    /// The file name it was added with, such as `contract.pdf`.
-    pub name: String,
-    /// Its MIME type, from its contents where they say.
+    /// Its MIME type, from its first bytes where they say.
     pub mime: String,
     /// Its size in bytes.
     pub size: u64,
-    /// Its SHA-256 checksum, in hex.
+    /// The SHA-256 checksum of the original, in lowercase hex.
     pub checksum: String,
-    /// Its kind.
-    pub kind: Kind,
-    /// What is known about it, such as `width` and `height` for images.
-    pub metadata: Value,
-    /// The variants made in the app, by name.
+    /// The variants made in the app and stored, by name.
     pub variants: BTreeMap<String, MadeVariant>,
-    /// When it was stored.
-    pub created_at: Timestamp,
 }
 
 /// A variant that the app made and stored.
@@ -51,53 +40,6 @@ pub struct MadeVariant {
     pub height: u32,
     /// Its size in bytes.
     pub size: u64,
-}
-
-#[derive(db::FromRow)]
-struct FileRow {
-    id: String,
-    disk: String,
-    path: String,
-    name: String,
-    mime: String,
-    size: i64,
-    checksum: String,
-    kind: String,
-    metadata: Value,
-    variants: Value,
-    created_at: Timestamp,
-}
-
-const COLUMNS: [&str; 11] = [
-    "id",
-    "disk",
-    "path",
-    "name",
-    "mime",
-    "size",
-    "checksum",
-    "kind",
-    "metadata",
-    "variants",
-    "created_at",
-];
-
-impl From<FileRow> for StoredFile {
-    fn from(row: FileRow) -> Self {
-        Self {
-            id: row.id,
-            disk: row.disk,
-            path: row.path,
-            name: row.name,
-            mime: row.mime,
-            size: u64::try_from(row.size).unwrap_or(0),
-            checksum: row.checksum,
-            kind: row.kind.parse().unwrap_or(Kind::Other),
-            metadata: row.metadata,
-            variants: serde_json::from_value(row.variants).unwrap_or_default(),
-            created_at: row.created_at,
-        }
-    }
 }
 
 /// What to add to a folder.
@@ -148,6 +90,20 @@ pub struct Added {
     pub replaced: Vec<String>,
 }
 
+/// What the storage layout knows about a new entry, to place its files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LayoutEntry<'a> {
+    /// The entry's ID.
+    pub id: &'a str,
+    /// The folder it goes into.
+    pub folder: &'a FolderPath,
+    /// Its name.
+    pub name: &'a str,
+    /// Its kind.
+    pub kind: Kind,
+}
+
+/// A file before it is stored: its name, type, and size.
 pub(crate) struct NewFile {
     pub(crate) name: String,
     pub(crate) mime: String,
@@ -156,58 +112,49 @@ pub(crate) struct NewFile {
 }
 
 impl NewFile {
-    pub(crate) fn of_upload(upload: &UploadedFile) -> Self {
-        let name = clean_file_name(upload.client_name());
-        let mime = upload
-            .content_type()
-            .map(str::to_owned)
-            .or_else(|| mime_of_name(&name).map(str::to_owned))
-            .unwrap_or_else(|| "application/octet-stream".to_owned());
-        Self::new(name, mime, upload.size())
+    pub(crate) async fn of_upload(registry: &Registry, upload: &UploadedFile) -> Result<Self> {
+        use tokio::io::AsyncReadExt;
+
+        let mut head = Vec::with_capacity(SNIFF_BYTES);
+        tokio::fs::File::open(upload.path())
+            .await?
+            .take(SNIFF_BYTES as u64)
+            .read_to_end(&mut head)
+            .await?;
+        Ok(Self::new(registry, upload.client_name(), &head, upload.size()))
     }
 
-    pub(crate) fn of_bytes(name: &str, bytes: &[u8]) -> Self {
+    pub(crate) fn of_bytes(registry: &Registry, name: &str, bytes: &[u8]) -> Self {
+        Self::new(registry, name, bytes, bytes.len() as u64)
+    }
+
+    fn new(registry: &Registry, name: &str, head: &[u8], size: u64) -> Self {
         let name = clean_file_name(name);
-        let mime = sniff(bytes)
-            .or_else(|| mime_of_name(&name))
-            .unwrap_or("application/octet-stream")
-            .to_owned();
-        Self::new(name, mime, bytes.len() as u64)
-    }
-
-    fn new(name: String, mime: String, size: u64) -> Self {
-        let mut kind = Kind::of_mime(&mime);
-        if kind == Kind::Other
-            && let Some((_, extension)) = name.rsplit_once('.')
-        {
-            kind = Kind::of_extension(extension);
-        }
+        let mime = mime_of(head, &name).to_owned();
+        let kind = registry.kind_of(&mime, &name);
         Self { name, mime, kind, size }
     }
 
-    fn extension(&self) -> Option<String> {
-        let (_, extension) = self.name.rsplit_once('.')?;
-        let extension = extension.to_ascii_lowercase();
-        (!extension.is_empty() && extension.len() <= 10 && extension.chars().all(|c| c.is_ascii_alphanumeric()))
-            .then_some(extension)
+    /// The name of the original in the entry's directory, such as `original.pdf`.
+    pub(crate) fn original_name(&self) -> String {
+        format!("original.{}", storage_extension(&self.name, &self.mime))
+    }
+}
+
+/// How many first bytes [`sniff`] reads.
+pub(crate) const SNIFF_BYTES: usize = 16;
+
+/// The MIME type of a file: from its first bytes, and from its name when the bytes don't say, or
+/// when they say it is a ZIP file, which many formats are, such as DOCX.
+pub(crate) fn mime_of(head: &[u8], name: &str) -> &'static str {
+    match (sniff(head), mime_of_name(name)) {
+        (Some("application/zip") | None, Some(by_name)) => by_name,
+        (Some(sniffed), _) => sniffed,
+        (None, None) => "application/octet-stream",
     }
 }
 
 impl StoredFile {
-    /// The file with this ID.
-    pub async fn find(id: &str) -> Result<Option<Self>> {
-        let row: Option<FileRow> = table(FILES).select(COLUMNS).filter(col("id").eq(id)).first().await?;
-        Ok(row.map(Self::from))
-    }
-
-    pub(crate) async fn find_many(ids: &[String]) -> Result<Vec<Self>> {
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let rows: Vec<FileRow> = table(FILES).select(COLUMNS).filter(col("id").is_in(ids)).get().await?;
-        Ok(rows.into_iter().map(Self::from).collect())
-    }
-
     /// The disk this file is on.
     pub fn disk(&self) -> Result<Disk> {
         Ok(laravel::storage::disk(&self.disk)?)
@@ -218,128 +165,91 @@ impl StoredFile {
         Ok(self.disk()?.get_with_limit(&self.path, limit).await?.to_vec())
     }
 
-    /// Stores an upload.
-    pub(crate) async fn store_upload(upload: &UploadedFile, new: &NewFile) -> Result<Self> {
+    /// Stores an upload as the original of the entry `entry`.
+    pub(crate) async fn store_upload(
+        registry: &Registry,
+        location: &Location,
+        entry: &LayoutEntry<'_>,
+        upload: &UploadedFile,
+        new: &NewFile,
+    ) -> Result<Self> {
         let checksum = checksum_of_path(upload.path()).await?;
-        let (disk, disk_name, directory, id) = Self::location()?;
-        let name = new
-            .extension()
-            .map_or_else(|| "original".to_owned(), |ext| format!("original.{ext}"));
-        let path = disk.put_file_as(&tables::join(&directory, &id), upload, &name).await?;
-        Self::insert(id, disk_name, path, new, checksum).await
+        let path = registry.layout(&location.root, entry, &new.original_name());
+        let (directory, name) = path.rsplit_once('/').unwrap_or(("", path.as_str()));
+        let path = location.disk.put_file_as(directory, upload, name).await?;
+        Ok(Self::new(location, path, new, checksum))
     }
 
-    /// Stores bytes.
-    pub(crate) async fn store_bytes(bytes: Vec<u8>, new: &NewFile) -> Result<Self> {
+    /// Stores bytes as the original of the entry `entry`.
+    pub(crate) async fn store_bytes(
+        registry: &Registry,
+        location: &Location,
+        entry: &LayoutEntry<'_>,
+        bytes: Vec<u8>,
+        new: &NewFile,
+    ) -> Result<Self> {
         let checksum = hex::encode(Sha256::digest(&bytes));
-        let (disk, disk_name, directory, id) = Self::location()?;
-        let name = new
-            .extension()
-            .map_or_else(|| "original".to_owned(), |ext| format!("original.{ext}"));
-        let path = format!("{}/{name}", tables::join(&directory, &id));
-        disk.put(&path, bytes).await?;
-        Self::insert(id, disk_name, path, new, checksum).await
+        let path = registry.layout(&location.root, entry, &new.original_name());
+        location.disk.put(&path, bytes).await?;
+        Ok(Self::new(location, path, new, checksum))
     }
 
-    fn location() -> Result<(Disk, String, String, String)> {
-        let (disk, directory) = tables::disk()?;
-        let disk_name = disk_name();
-        let id = laravel::str::ulid().to_string().to_ascii_lowercase();
-        Ok((disk, disk_name, tables::join(&directory, "files"), id))
-    }
-
-    async fn insert(id: String, disk: String, path: String, new: &NewFile, checksum: String) -> Result<Self> {
-        let now = Timestamp::now();
-        let metadata = serde_json::json!({});
-        table(FILES)
-            .insert(values! {
-                id: &id,
-                disk: &disk,
-                path: &path,
-                name: &new.name,
-                mime: &new.mime,
-                size: i64::try_from(new.size).unwrap_or(i64::MAX),
-                checksum: &checksum,
-                kind: new.kind.as_str(),
-                metadata: &metadata,
-                variants: serde_json::json!({}),
-                created_at: now,
-                updated_at: now,
-            })
-            .await?;
-        Ok(Self {
-            id,
-            disk,
+    fn new(location: &Location, path: String, new: &NewFile, checksum: String) -> Self {
+        Self {
+            disk: location.disk_name.clone(),
             path,
-            name: new.name.clone(),
             mime: new.mime.clone(),
             size: new.size,
             checksum,
-            kind: new.kind,
-            metadata,
             variants: BTreeMap::new(),
-            created_at: now,
+        }
+    }
+
+    /// A copy of the original and the stored variants, for the entry `entry`, on the same disk.
+    pub(crate) async fn copy_for(&self, registry: &Registry, entry: &LayoutEntry<'_>) -> Result<Self> {
+        let disk = self.disk()?;
+        let root = tables::root()?;
+        let name = self.path.rsplit('/').next().unwrap_or_default();
+        let original = format!("original.{}", storage_extension(name, &self.mime));
+        let path = registry.layout(&root, entry, &original);
+        disk.copy(&self.path, &path).await?;
+        let mut variants = BTreeMap::new();
+        for (variant, made) in &self.variants {
+            let extension = crate::Format::of_mime(&made.mime).map_or("bin", crate::Format::extension);
+            let target = registry.layout(&root, entry, &format!("{variant}.{extension}"));
+            if disk.exists(&made.path).await? {
+                disk.copy(&made.path, &target).await?;
+                variants.insert(
+                    variant.clone(),
+                    MadeVariant {
+                        path: target,
+                        ..made.clone()
+                    },
+                );
+            }
+        }
+        Ok(Self {
+            path,
+            variants,
+            ..self.clone()
         })
     }
 
-    /// Records metadata, such as an image's size.
-    pub(crate) async fn set_metadata(&mut self, metadata: Value) -> Result<()> {
-        table(FILES)
-            .filter(col("id").eq(&self.id))
-            .update(values! { metadata: &metadata, updated_at: Timestamp::now() })
-            .await?;
-        self.metadata = metadata;
-        Ok(())
-    }
-
-    /// Records a made variant.
-    pub(crate) async fn set_variant(&mut self, name: &str, variant: MadeVariant) -> Result<()> {
-        self.variants.insert(name.to_owned(), variant);
-        let variants = serde_json::to_value(&self.variants)?;
-        table(FILES)
-            .filter(col("id").eq(&self.id))
-            .update(values! { variants: &variants, updated_at: Timestamp::now() })
-            .await?;
-        Ok(())
-    }
-
-    /// Forgets the made variants, and deletes their files.
-    pub(crate) async fn clear_variants(&mut self) -> Result<()> {
-        let disk = self.disk()?;
-        for variant in self.variants.values() {
-            disk.delete(&variant.path).await?;
-        }
-        self.variants.clear();
-        table(FILES)
-            .filter(col("id").eq(&self.id))
-            .update(values! { variants: serde_json::json!({}), updated_at: Timestamp::now() })
-            .await?;
-        Ok(())
-    }
-
-    /// Deletes the file, its variants, and its row.
-    pub(crate) async fn delete(&self) -> Result<()> {
+    /// Deletes the original and the variants. The entry's directory goes too when it is the
+    /// entry's own, as in the default layout.
+    pub(crate) async fn delete(&self, entry_id: &str) -> Result<()> {
         let disk = self.disk()?;
         disk.delete(&self.path).await?;
         for variant in self.variants.values() {
             disk.delete(&variant.path).await?;
         }
         if let Some((directory, _)) = self.path.rsplit_once('/')
-            && directory.ends_with(&self.id)
+            && directory.rsplit('/').next() == Some(entry_id)
         {
             disk.delete_directory(directory).await?;
         }
-        table(FILES).filter(col("id").eq(&self.id)).delete().await?;
         Ok(())
     }
-}
-
-fn disk_name() -> String {
-    #[cfg(feature = "tenants")]
-    if let Ok(Some(tenant)) = crate::tenants::active() {
-        return tenant.disk_name;
-    }
-    crate::CabinetConfig::current().disk
 }
 
 async fn checksum_of_path(path: &std::path::Path) -> Result<String> {
@@ -382,8 +292,27 @@ pub(crate) fn title_name(title: &str) -> String {
     clean_file_name(&title.replace(['/', '\\'], "\u{2215}"))
 }
 
+/// The extension of a stored original: the name's, in lowercase, when it is 1 to 10 characters of
+/// `[a-z0-9]`, else the MIME type's, else `bin`.
+pub(crate) fn storage_extension(name: &str, mime: &str) -> String {
+    let from_name = name
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_ascii_lowercase());
+    match from_name {
+        Some(extension)
+            if (1..=10).contains(&extension.len())
+                && extension
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit()) =>
+        {
+            extension
+        }
+        _ => extension_of_mime(mime).unwrap_or("bin").to_owned(),
+    }
+}
+
 /// The MIME type of the first bytes of common formats.
-fn sniff(bytes: &[u8]) -> Option<&'static str> {
+pub(crate) fn sniff(bytes: &[u8]) -> Option<&'static str> {
     const SIGNATURES: [(&[u8], &str); 9] = [
         (b"\x89PNG\r\n\x1a\n", "image/png"),
         (b"\xff\xd8\xff", "image/jpeg"),
@@ -411,34 +340,74 @@ fn sniff(bytes: &[u8]) -> Option<&'static str> {
         .map(|(_, mime)| *mime)
 }
 
+/// The extensions that [`mime_of_name`] knows, and their MIME types. The first extension of a
+/// MIME type is the one [`extension_of_mime`] gives.
+const MIME_TYPES: [(&str, &str); 31] = [
+    ("png", "image/png"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("gif", "image/gif"),
+    ("webp", "image/webp"),
+    ("avif", "image/avif"),
+    ("svg", "image/svg+xml"),
+    ("pdf", "application/pdf"),
+    ("txt", "text/plain"),
+    ("log", "text/plain"),
+    ("md", "text/markdown"),
+    ("markdown", "text/markdown"),
+    ("csv", "text/csv"),
+    ("json", "application/json"),
+    ("mp4", "video/mp4"),
+    ("webm", "video/webm"),
+    ("mov", "video/quicktime"),
+    ("mp3", "audio/mpeg"),
+    ("wav", "audio/wav"),
+    ("ogg", "audio/ogg"),
+    ("zip", "application/zip"),
+    ("doc", "application/msword"),
+    (
+        "docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ),
+    ("xls", "application/vnd.ms-excel"),
+    (
+        "xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ),
+    ("ppt", "application/vnd.ms-powerpoint"),
+    (
+        "pptx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ),
+    ("odt", "application/vnd.oasis.opendocument.text"),
+    ("ods", "application/vnd.oasis.opendocument.spreadsheet"),
+    ("odp", "application/vnd.oasis.opendocument.presentation"),
+    ("epub", "application/epub+zip"),
+];
+
 /// The MIME type of a file name's extension, for files whose contents don't say.
 pub(crate) fn mime_of_name(name: &str) -> Option<&'static str> {
     let (_, extension) = name.rsplit_once('.')?;
-    Some(match extension.to_ascii_lowercase().as_str() {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "svg" => "image/svg+xml",
-        "pdf" => "application/pdf",
-        "txt" | "log" => "text/plain",
-        "md" | "markdown" => "text/markdown",
-        "csv" => "text/csv",
-        "json" => "application/json",
-        "mp4" => "video/mp4",
-        "webm" => "video/webm",
-        "mov" => "video/quicktime",
-        "mp3" => "audio/mpeg",
-        "wav" => "audio/wav",
-        "zip" => "application/zip",
-        "doc" => "application/msword",
-        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "xls" => "application/vnd.ms-excel",
-        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "ppt" => "application/vnd.ms-powerpoint",
-        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        _ => return None,
-    })
+    let extension = extension.to_ascii_lowercase();
+    MIME_TYPES
+        .iter()
+        .find(|(known, _)| *known == extension)
+        .map(|(_, mime)| *mime)
+}
+
+/// The extension of a MIME type, for files whose names have none.
+pub(crate) fn extension_of_mime(mime: &str) -> Option<&'static str> {
+    let mime = mime.split(';').next().unwrap_or(mime).trim().to_ascii_lowercase();
+    MIME_TYPES
+        .iter()
+        .find(|(_, known)| *known == mime)
+        .map(|(extension, _)| *extension)
+}
+
+/// The MIME types that [`extension_of_mime`] knows, for the conformance tables.
+#[cfg(test)]
+pub(crate) fn known_mime_types() -> impl Iterator<Item = (&'static str, &'static str)> {
+    MIME_TYPES.iter().copied()
 }
 
 #[cfg(test)]
@@ -458,9 +427,15 @@ mod tests {
         assert_eq!(sniff(b"\x89PNG\r\n\x1a\n...."), Some("image/png"));
         assert_eq!(sniff(b"RIFF....WEBPVP8 "), Some("image/webp"));
         assert_eq!(sniff(b"hello"), None);
-        let new = NewFile::of_bytes("contacts.csv", b"name,email\n");
-        assert_eq!(new.mime, "text/csv");
-        assert_eq!(new.kind, Kind::Spreadsheet);
-        assert_eq!(new.extension().as_deref(), Some("csv"));
+        assert_eq!(mime_of(b"name,email\n", "contacts.csv"), "text/csv");
+        assert_eq!(
+            mime_of(b"PK\x03\x04....", "offer.docx"),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        );
+        assert_eq!(mime_of(b"PK\x03\x04....", "archive"), "application/zip");
+        assert_eq!(storage_extension("contacts.CSV", "text/csv"), "csv");
+        assert_eq!(storage_extension("README", "text/markdown"), "md");
+        assert_eq!(storage_extension("photo.jpeg?x", "image/jpeg"), "jpg");
+        assert_eq!(storage_extension("blob", "application/x-unknown"), "bin");
     }
 }

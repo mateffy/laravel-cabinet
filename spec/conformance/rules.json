@@ -1,0 +1,373 @@
+{
+  "description": "Folder rules (specification section 3). `checks`: the first failing check (kind, then source, then size) gives `error`, or null; roles use the same messages. `narrowing`: the rules of a user folder (`inner`) inside a folder with the rules `outer`. When `accepts` or `sources` of both are not empty and have no item in common, the result keeps `outer`'s list, because an empty list would mean all. `megabytes`: the numbers of the size message, bytes / 1048576 with one decimal place, rounded half up: (bytes * 10 + 524288) div 1048576 tenths.",
+  "checks": [
+    {
+      "rules": {
+        "accepts": [
+          "image",
+          "video"
+        ],
+        "sources": [],
+        "max_bytes": 10485760,
+        "single": false,
+        "variants": []
+      },
+      "kind": "image",
+      "source": "disk",
+      "size": 1024,
+      "error": null
+    },
+    {
+      "rules": {
+        "accepts": [
+          "image",
+          "video"
+        ],
+        "sources": [],
+        "max_bytes": 10485760,
+        "single": false,
+        "variants": []
+      },
+      "kind": "pdf",
+      "source": "disk",
+      "size": 1024,
+      "error": "this folder accepts image, video, not pdf"
+    },
+    {
+      "rules": {
+        "accepts": [
+          "image",
+          "video"
+        ],
+        "sources": [],
+        "max_bytes": 10485760,
+        "single": false,
+        "variants": []
+      },
+      "kind": "image",
+      "source": "disk",
+      "size": 10485761,
+      "error": "this folder accepts files of up to 10.0 MB, and this file has 10.0 MB"
+    },
+    {
+      "rules": {
+        "accepts": [
+          "image",
+          "video"
+        ],
+        "sources": [],
+        "max_bytes": 10485760,
+        "single": false,
+        "variants": []
+      },
+      "kind": "image",
+      "source": "disk",
+      "size": 10485760,
+      "error": null
+    },
+    {
+      "rules": {
+        "accepts": [],
+        "sources": [
+          "youtube",
+          "vimeo"
+        ],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      },
+      "kind": "video",
+      "source": "disk",
+      "size": 5,
+      "error": "this folder accepts entries from youtube, vimeo, not from disk"
+    },
+    {
+      "rules": {
+        "accepts": [
+          "pdf"
+        ],
+        "sources": [
+          "disk"
+        ],
+        "max_bytes": 1048576,
+        "single": false,
+        "variants": []
+      },
+      "kind": "image",
+      "source": "youtube",
+      "size": 52428800,
+      "error": "this folder accepts pdf, not image"
+    },
+    {
+      "rules": {
+        "accepts": [],
+        "sources": [
+          "disk"
+        ],
+        "max_bytes": 1048576,
+        "single": false,
+        "variants": []
+      },
+      "kind": "image",
+      "source": "youtube",
+      "size": 52428800,
+      "error": "this folder accepts entries from disk, not from youtube"
+    },
+    {
+      "rules": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": 1048576,
+        "single": false,
+        "variants": []
+      },
+      "kind": "video",
+      "source": "youtube",
+      "size": null,
+      "error": null
+    },
+    {
+      "rules": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": 262144,
+        "single": false,
+        "variants": []
+      },
+      "kind": "text",
+      "source": "disk",
+      "size": 1572864,
+      "error": "this folder accepts files of up to 0.3 MB, and this file has 1.5 MB"
+    },
+    {
+      "rules": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      },
+      "kind": "other",
+      "source": "anything",
+      "size": 9223372036854775807,
+      "error": null
+    }
+  ],
+  "narrowing": [
+    {
+      "outer": {
+        "accepts": [
+          "image",
+          "video"
+        ],
+        "sources": [],
+        "max_bytes": 10485760,
+        "single": false,
+        "variants": []
+      },
+      "inner": {
+        "accepts": [
+          "video",
+          "pdf"
+        ],
+        "sources": [],
+        "max_bytes": 20971520,
+        "single": false,
+        "variants": []
+      },
+      "result": {
+        "accepts": [
+          "video"
+        ],
+        "sources": [],
+        "max_bytes": 10485760,
+        "single": false,
+        "variants": []
+      }
+    },
+    {
+      "outer": {
+        "accepts": [
+          "image"
+        ],
+        "sources": [],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      },
+      "inner": {
+        "accepts": [
+          "pdf"
+        ],
+        "sources": [],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      },
+      "result": {
+        "accepts": [
+          "image"
+        ],
+        "sources": [],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      }
+    },
+    {
+      "outer": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      },
+      "inner": {
+        "accepts": [
+          "pdf"
+        ],
+        "sources": [
+          "disk"
+        ],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      },
+      "result": {
+        "accepts": [
+          "pdf"
+        ],
+        "sources": [
+          "disk"
+        ],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      }
+    },
+    {
+      "outer": {
+        "accepts": [],
+        "sources": [
+          "disk",
+          "youtube"
+        ],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      },
+      "inner": {
+        "accepts": [],
+        "sources": [
+          "youtube"
+        ],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      },
+      "result": {
+        "accepts": [],
+        "sources": [
+          "youtube"
+        ],
+        "max_bytes": null,
+        "single": false,
+        "variants": []
+      }
+    },
+    {
+      "outer": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": 5242880,
+        "single": false,
+        "variants": []
+      },
+      "inner": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": null,
+        "single": true,
+        "variants": []
+      },
+      "result": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": 5242880,
+        "single": true,
+        "variants": []
+      }
+    },
+    {
+      "outer": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": null,
+        "single": false,
+        "variants": [
+          "thumb"
+        ]
+      },
+      "inner": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": null,
+        "single": false,
+        "variants": [
+          "card"
+        ]
+      },
+      "result": {
+        "accepts": [],
+        "sources": [],
+        "max_bytes": null,
+        "single": false,
+        "variants": [
+          "thumb"
+        ]
+      }
+    }
+  ],
+  "megabytes": [
+    {
+      "bytes": 0,
+      "megabytes": "0.0"
+    },
+    {
+      "bytes": 1,
+      "megabytes": "0.0"
+    },
+    {
+      "bytes": 52428,
+      "megabytes": "0.0"
+    },
+    {
+      "bytes": 52429,
+      "megabytes": "0.1"
+    },
+    {
+      "bytes": 104857,
+      "megabytes": "0.1"
+    },
+    {
+      "bytes": 262144,
+      "megabytes": "0.3"
+    },
+    {
+      "bytes": 1048576,
+      "megabytes": "1.0"
+    },
+    {
+      "bytes": 1572864,
+      "megabytes": "1.5"
+    },
+    {
+      "bytes": 10433331,
+      "megabytes": "9.9"
+    },
+    {
+      "bytes": 10433332,
+      "megabytes": "10.0"
+    }
+  ]
+}

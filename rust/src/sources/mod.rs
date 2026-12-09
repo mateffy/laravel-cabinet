@@ -25,7 +25,7 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
-pub use disk::Disk;
+pub use disk::{Disk, Record};
 pub use link::{Link, Scheme};
 pub use video::{Vimeo, YouTube};
 

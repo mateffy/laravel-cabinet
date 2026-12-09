@@ -73,6 +73,10 @@ pub trait Transformer: Debug + Send + Sync + 'static {
 /// The box an image of `width` × `height` gets with `spec`: its size before cropping, and its
 /// size after. `contain`, `width`, and `height` never enlarge an image; `cover` and `fill` do, to
 /// fill their box.
+#[cfg_attr(
+    not(any(feature = "native", test)),
+    expect(dead_code, reason = "the native transformer and the conformance tables use it")
+)]
 pub(crate) fn target_size(width: u32, height: u32, spec: &Spec) -> ((u32, u32), (u32, u32)) {
     use crate::Fit;
 
@@ -111,13 +115,17 @@ pub(crate) fn target_size(width: u32, height: u32, spec: &Spec) -> ((u32, u32), 
     }
 }
 
-/// The stored variant `definition` of `file`: made now if it isn't yet. `None` when the
-/// transformer can't make it, such as for an SVG.
+/// The stored variant `definition` of the image of `entry`: made now if it isn't yet. `None` when
+/// the entry has no bytes, or the transformer can't make the variant, such as for an SVG.
 pub(crate) async fn ensure(
-    file: &mut crate::StoredFile,
+    registry: &crate::registry::Registry,
+    entry: &mut crate::Entry,
     definition: &crate::variant::VariantDef,
     transformer: &std::sync::Arc<dyn Transformer>,
 ) -> crate::Result<Option<crate::file::MadeVariant>> {
+    let Some(file) = &entry.file else {
+        return Ok(None);
+    };
     let disk = file.disk()?;
     if let Some(made) = file.variants.get(definition.name)
         && disk.exists(&made.path).await?
@@ -133,8 +141,17 @@ pub(crate) async fn ensure(
     let Some(made) = made else {
         return Ok(None);
     };
-    let directory = file.path.rsplit_once('/').map_or("", |(directory, _)| directory);
-    let path = crate::tables::join(directory, &format!("{}.{}", definition.name, made.format.extension()));
+    let layout = crate::file::LayoutEntry {
+        id: &entry.id,
+        folder: &entry.folder,
+        name: &entry.name,
+        kind: entry.kind,
+    };
+    let path = registry.layout(
+        &crate::tables::root()?,
+        &layout,
+        &format!("{}.{}", definition.name, made.format.extension()),
+    );
     let size = made.bytes.len() as u64;
     disk.put(&path, made.bytes).await?;
     let variant = crate::file::MadeVariant {
@@ -144,7 +161,7 @@ pub(crate) async fn ensure(
         height: made.height,
         size,
     };
-    file.set_variant(definition.name, variant.clone()).await?;
+    entry.set_variant(definition.name, variant.clone()).await?;
     Ok(Some(variant))
 }
 

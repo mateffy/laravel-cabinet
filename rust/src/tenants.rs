@@ -14,13 +14,11 @@
 //! `TENANCY_DISK`, so deleting the tenant deletes them. Queries use the default connection, which
 //! is the tenant's database. Outside a tenant scope, cabinet uses `CABINET_DISK` as usual.
 
-use laravel::db::Migrations;
-use laravel::storage::{self, Disk};
-
 use crate::Result;
+use laravel::db::Migrations;
 
+/// The tenant's disk, by name, and its directory on that disk.
 pub(crate) struct Active {
-    pub(crate) disk: Disk,
     pub(crate) disk_name: String,
     pub(crate) root: String,
 }
@@ -34,7 +32,6 @@ pub(crate) fn active() -> Result<Option<Active>> {
         tenancy::storage::disk_of(context.id()).map_err(|error| laravel::Error::msg(error.to_string()))?;
     let disk_name = laravel::config().section::<tenancy::TenancyConfig>().disk.clone();
     Ok(Some(Active {
-        disk: storage::disk(&disk_name)?,
         disk_name,
         root: tenant_disk.root().to_owned(),
     }))

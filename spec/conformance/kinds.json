@@ -1,0 +1,509 @@
+{
+  "description": "Kinds and MIME types (specification sections 5 and 6). `mime_kinds`: Kind::of_mime. `extension_kinds`: Kind::of_extension. `detect`: the kind of a file from its MIME type, and from its name when the MIME type gives `other`. `sniff`: the MIME type of the first bytes (hex), or null. `name_mimes`: the MIME type of a name's extension, or null. `mime_of`: the MIME type of a file: from its first bytes; from its name when the bytes give nothing, or give application/zip and the name gives a type; else application/octet-stream. `mime_extensions`: the extension of a MIME type, or null. `storage`: the file name of a stored original.",
+  "mime_kinds": [
+    {
+      "mime": "image/png",
+      "kind": "image"
+    },
+    {
+      "mime": "image/svg+xml",
+      "kind": "image"
+    },
+    {
+      "mime": "IMAGE/JPEG",
+      "kind": "image"
+    },
+    {
+      "mime": "video/mp4; codecs=avc1",
+      "kind": "video"
+    },
+    {
+      "mime": "audio/mpeg",
+      "kind": "audio"
+    },
+    {
+      "mime": "application/pdf",
+      "kind": "pdf"
+    },
+    {
+      "mime": "application/zip",
+      "kind": "archive"
+    },
+    {
+      "mime": "application/x-7z-compressed",
+      "kind": "archive"
+    },
+    {
+      "mime": "application/gzip",
+      "kind": "archive"
+    },
+    {
+      "mime": "text/csv",
+      "kind": "spreadsheet"
+    },
+    {
+      "mime": "application/vnd.ms-excel",
+      "kind": "spreadsheet"
+    },
+    {
+      "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "spreadsheet"
+    },
+    {
+      "mime": "application/vnd.oasis.opendocument.spreadsheet",
+      "kind": "spreadsheet"
+    },
+    {
+      "mime": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "kind": "presentation"
+    },
+    {
+      "mime": "application/vnd.ms-powerpoint",
+      "kind": "presentation"
+    },
+    {
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "kind": "document"
+    },
+    {
+      "mime": "application/msword",
+      "kind": "document"
+    },
+    {
+      "mime": "application/rtf",
+      "kind": "document"
+    },
+    {
+      "mime": "text/plain",
+      "kind": "text"
+    },
+    {
+      "mime": "application/json",
+      "kind": "text"
+    },
+    {
+      "mime": "text/markdown",
+      "kind": "text"
+    },
+    {
+      "mime": "application/octet-stream",
+      "kind": "other"
+    }
+  ],
+  "extension_kinds": [
+    {
+      "extension": "png",
+      "kind": "image"
+    },
+    {
+      "extension": "JPG",
+      "kind": "image"
+    },
+    {
+      "extension": "heic",
+      "kind": "image"
+    },
+    {
+      "extension": "mkv",
+      "kind": "video"
+    },
+    {
+      "extension": "m4a",
+      "kind": "audio"
+    },
+    {
+      "extension": "pdf",
+      "kind": "pdf"
+    },
+    {
+      "extension": "docx",
+      "kind": "document"
+    },
+    {
+      "extension": "pages",
+      "kind": "document"
+    },
+    {
+      "extension": "csv",
+      "kind": "spreadsheet"
+    },
+    {
+      "extension": "numbers",
+      "kind": "spreadsheet"
+    },
+    {
+      "extension": "key",
+      "kind": "presentation"
+    },
+    {
+      "extension": "pptx",
+      "kind": "presentation"
+    },
+    {
+      "extension": "7z",
+      "kind": "archive"
+    },
+    {
+      "extension": "tgz",
+      "kind": "archive"
+    },
+    {
+      "extension": "yml",
+      "kind": "text"
+    },
+    {
+      "extension": "toml",
+      "kind": "text"
+    },
+    {
+      "extension": "exe",
+      "kind": "other"
+    },
+    {
+      "extension": "",
+      "kind": "other"
+    }
+  ],
+  "detect": [
+    {
+      "mime": "application/octet-stream",
+      "name": "data.csv",
+      "kind": "spreadsheet"
+    },
+    {
+      "mime": "application/octet-stream",
+      "name": "slides.KEY",
+      "kind": "presentation"
+    },
+    {
+      "mime": "application/octet-stream",
+      "name": "archive",
+      "kind": "other"
+    },
+    {
+      "mime": "text/plain",
+      "name": "notes.csv",
+      "kind": "text"
+    },
+    {
+      "mime": "image/png",
+      "name": "photo.pdf",
+      "kind": "image"
+    }
+  ],
+  "sniff": [
+    {
+      "bytes": "89504e470d0a1a0a0000000d49484452",
+      "mime": "image/png"
+    },
+    {
+      "bytes": "ffd8ffe000104a464946",
+      "mime": "image/jpeg"
+    },
+    {
+      "bytes": "47494638376101000100",
+      "mime": "image/gif"
+    },
+    {
+      "bytes": "47494638396101000100",
+      "mime": "image/gif"
+    },
+    {
+      "bytes": "52494646240000005745425056503820",
+      "mime": "image/webp"
+    },
+    {
+      "bytes": "0000001c66747970617669660000",
+      "mime": "image/avif"
+    },
+    {
+      "bytes": "00000018667479706d7034320000",
+      "mime": "video/mp4"
+    },
+    {
+      "bytes": "000000206674797069736f6d0000",
+      "mime": "video/mp4"
+    },
+    {
+      "bytes": "255044462d312e370a",
+      "mime": "application/pdf"
+    },
+    {
+      "bytes": "504b030414000600",
+      "mime": "application/zip"
+    },
+    {
+      "bytes": "1a45dfa301000000",
+      "mime": "video/webm"
+    },
+    {
+      "bytes": "4944330400000000",
+      "mime": "audio/mpeg"
+    },
+    {
+      "bytes": "4f67675300020000",
+      "mime": "audio/ogg"
+    },
+    {
+      "bytes": "524946462400000057415645666d7420",
+      "mime": null
+    },
+    {
+      "bytes": "68656c6c6f2c20776f726c64",
+      "mime": null
+    },
+    {
+      "bytes": "",
+      "mime": null
+    }
+  ],
+  "name_mimes": [
+    {
+      "name": "photo.PNG",
+      "mime": "image/png"
+    },
+    {
+      "name": "scan.jpeg",
+      "mime": "image/jpeg"
+    },
+    {
+      "name": "notes.log",
+      "mime": "text/plain"
+    },
+    {
+      "name": "README",
+      "mime": null
+    },
+    {
+      "name": "archive.tar.gz",
+      "mime": null
+    },
+    {
+      "name": "offer.docx",
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    },
+    {
+      "name": "book.epub",
+      "mime": "application/epub+zip"
+    },
+    {
+      "name": "movie.mov",
+      "mime": "video/quicktime"
+    },
+    {
+      "name": ".env",
+      "mime": null
+    },
+    {
+      "name": "data.",
+      "mime": null
+    }
+  ],
+  "mime_of": [
+    {
+      "bytes": "89504e470d0a1a0a",
+      "name": "notes.txt",
+      "mime": "image/png"
+    },
+    {
+      "bytes": "504b03042e2e2e2e",
+      "name": "offer.docx",
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    },
+    {
+      "bytes": "504b03042e2e2e2e",
+      "name": "bundle.zip",
+      "mime": "application/zip"
+    },
+    {
+      "bytes": "504b03042e2e2e2e",
+      "name": "bundle",
+      "mime": "application/zip"
+    },
+    {
+      "bytes": "6e616d652c656d61696c0a",
+      "name": "contacts.csv",
+      "mime": "text/csv"
+    },
+    {
+      "bytes": "706c61696e20776f726473",
+      "name": "letter",
+      "mime": "application/octet-stream"
+    },
+    {
+      "bytes": "255044462d312e34",
+      "name": "scan.jpg",
+      "mime": "application/pdf"
+    },
+    {
+      "bytes": "524946462400000057415645666d7420",
+      "name": "voice.wav",
+      "mime": "audio/wav"
+    }
+  ],
+  "mime_extensions": [
+    {
+      "mime": "image/png",
+      "extension": "png"
+    },
+    {
+      "mime": "image/jpeg",
+      "extension": "jpg"
+    },
+    {
+      "mime": "image/gif",
+      "extension": "gif"
+    },
+    {
+      "mime": "image/webp",
+      "extension": "webp"
+    },
+    {
+      "mime": "image/avif",
+      "extension": "avif"
+    },
+    {
+      "mime": "image/svg+xml",
+      "extension": "svg"
+    },
+    {
+      "mime": "application/pdf",
+      "extension": "pdf"
+    },
+    {
+      "mime": "text/plain",
+      "extension": "txt"
+    },
+    {
+      "mime": "text/markdown",
+      "extension": "md"
+    },
+    {
+      "mime": "text/csv",
+      "extension": "csv"
+    },
+    {
+      "mime": "application/json",
+      "extension": "json"
+    },
+    {
+      "mime": "video/mp4",
+      "extension": "mp4"
+    },
+    {
+      "mime": "video/webm",
+      "extension": "webm"
+    },
+    {
+      "mime": "video/quicktime",
+      "extension": "mov"
+    },
+    {
+      "mime": "audio/mpeg",
+      "extension": "mp3"
+    },
+    {
+      "mime": "audio/wav",
+      "extension": "wav"
+    },
+    {
+      "mime": "audio/ogg",
+      "extension": "ogg"
+    },
+    {
+      "mime": "application/zip",
+      "extension": "zip"
+    },
+    {
+      "mime": "application/msword",
+      "extension": "doc"
+    },
+    {
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "extension": "docx"
+    },
+    {
+      "mime": "application/vnd.ms-excel",
+      "extension": "xls"
+    },
+    {
+      "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "extension": "xlsx"
+    },
+    {
+      "mime": "application/vnd.ms-powerpoint",
+      "extension": "ppt"
+    },
+    {
+      "mime": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "extension": "pptx"
+    },
+    {
+      "mime": "application/vnd.oasis.opendocument.text",
+      "extension": "odt"
+    },
+    {
+      "mime": "application/vnd.oasis.opendocument.spreadsheet",
+      "extension": "ods"
+    },
+    {
+      "mime": "application/vnd.oasis.opendocument.presentation",
+      "extension": "odp"
+    },
+    {
+      "mime": "application/epub+zip",
+      "extension": "epub"
+    },
+    {
+      "mime": "application/x-unknown",
+      "extension": null
+    }
+  ],
+  "storage": [
+    {
+      "name": "offer.pdf",
+      "mime": "application/pdf",
+      "original": "original.pdf"
+    },
+    {
+      "name": "Contacts.CSV",
+      "mime": "text/csv",
+      "original": "original.csv"
+    },
+    {
+      "name": "photo",
+      "mime": "image/jpeg",
+      "original": "original.jpg"
+    },
+    {
+      "name": "README",
+      "mime": "text/markdown",
+      "original": "original.md"
+    },
+    {
+      "name": "blob",
+      "mime": "application/x-unknown",
+      "original": "original.bin"
+    },
+    {
+      "name": "backup.verylongextension",
+      "mime": "application/zip",
+      "original": "original.zip"
+    },
+    {
+      "name": "name.tar.gz",
+      "mime": "application/gzip",
+      "original": "original.gz"
+    },
+    {
+      "name": "weird.p_g",
+      "mime": "image/png",
+      "original": "original.png"
+    },
+    {
+      "name": "über.jpé",
+      "mime": "image/jpeg",
+      "original": "original.jpg"
+    }
+  ]
+}

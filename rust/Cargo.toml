@@ -1,6 +1,6 @@
 [package]
 name = "laravel-cabinet"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Files and folders for Laravel Rust apps: model folders, folder rules, thumbnails, videos and links, an HTTP API, and React components"
@@ -33,6 +33,9 @@ mysql = ["laravel-rust/database-mysql", "laravel-tenants?/mysql"]
 sqlite = ["laravel-rust/database-sqlite", "laravel-tenants?/sqlite"]
 # Image variants made in the app's own binary, with the `image` crate. Works in WebAssembly too.
 native = ["dep:image"]
+# The file-system connectors `sftp`, `ftp`, `webdav`, and `s3`, over OpenDAL. Off by default:
+# OpenDAL's SFTP service pins `tokio-util` newer than a WebAssembly app can take.
+filesystem = ["dep:opendal"]
 # Files of each tenant under its own directory, with laravel-tenants.
 tenants = ["dep:laravel-tenants"]
 # TypeScript types for the React package: `cargo test --features typescript` writes them.
@@ -40,7 +43,7 @@ typescript = ["dep:ts-rs"]
 
 [dependencies]
 laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
-laravel-cabinet-macros = { path = "macros", version = "=0.1.0" }
+laravel-cabinet-macros = { path = "macros", version = "=0.2.0" }
 laravel-tenants = { version = "0.3", default-features = false, optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"], optional = true }
 ts-rs = { version = "11", optional = true, features = ["serde-json-impl"] }
@@ -50,11 +53,24 @@ thiserror = "2"
 futures = "0.3"
 tokio = { version = "1", features = ["rt"] }
 tracing = "0.1"
-sha2 = "0.10"
-hmac = "0.12"
+sha2 = "0.11"
+hmac = "0.13"
+hkdf = "0.13"
+aes-gcm = "0.11"
 hex = "0.4"
 base64 = "0.22"
 url = "2"
+# The file-system connectors `sftp`, `ftp`, `webdav`, and `s3` (the `filesystem` feature).
+opendal = { version = "0.60", default-features = false, optional = true, features = [
+    "auto-register-services",
+    "executors-tokio",
+    "http-transport-reqwest-rustls-no-provider",
+    "reqsign-rustcrypto",
+    "services-ftp",
+    "services-s3",
+    "services-sftp",
+    "services-webdav",
+] }
 
 [dev-dependencies]
 # The test database's driver comes from the features: `--features postgres` or `--features mysql`.

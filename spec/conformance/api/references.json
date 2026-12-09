@@ -1,0 +1,514 @@
+{
+  "name": "references",
+  "app": {
+    "model": "contact",
+    "authorizer": "allow-all"
+  },
+  "steps": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/1"
+          },
+          "file": {
+            "name": "a.png",
+            "content_hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "a.png",
+          "folder": "<any>",
+          "kind": "<any>",
+          "source": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "a": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/1"
+          },
+          "file": {
+            "name": "b.png",
+            "content_hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "b.png",
+          "folder": "<any>",
+          "kind": "<any>",
+          "source": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "b": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/1"
+          },
+          "file": {
+            "name": "c.png",
+            "content_hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "c.png",
+          "folder": "<any>",
+          "kind": "<any>",
+          "source": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "c": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/1"
+          },
+          "file": {
+            "name": "d.png",
+            "content_hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "d.png",
+          "folder": "<any>",
+          "kind": "<any>",
+          "source": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "d": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/attach",
+        "body": {
+          "key": "1",
+          "role": "gallery",
+          "entries": [
+            "{{a}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/attach",
+        "body": {
+          "key": "1",
+          "role": "gallery",
+          "entries": [
+            "{{b}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/attach",
+        "body": {
+          "key": "1",
+          "role": "gallery",
+          "entries": [
+            "{{c}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/attach",
+        "body": {
+          "key": "1",
+          "role": "gallery",
+          "entries": [
+            "{{a}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/attach",
+        "body": {
+          "key": "1",
+          "role": "gallery",
+          "entries": [
+            "{{d}}"
+          ]
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "the role gallery holds at most 3 entries"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{a}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": "<any>",
+        "references": [
+          {
+            "model_type": "contact",
+            "model_key": "1",
+            "role": "gallery",
+            "position": 0,
+            "title": "Acme Corp",
+            "url": "/contacts/1"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/sync",
+        "body": {
+          "key": "1",
+          "role": "gallery",
+          "entries": [
+            "{{c}}",
+            "{{a}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{a}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": "<any>",
+        "references": [
+          {
+            "model_type": "contact",
+            "model_key": "1",
+            "role": "gallery",
+            "position": 1,
+            "title": "Acme Corp",
+            "url": "/contacts/1"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{b}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": "<any>",
+        "references": []
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/attach",
+        "body": {
+          "key": "1",
+          "role": "cover",
+          "entries": [
+            "{{a}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/attach",
+        "body": {
+          "key": "1",
+          "role": "cover",
+          "entries": [
+            "{{b}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{b}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": "<any>",
+        "references": [
+          {
+            "model_type": "contact",
+            "model_key": "1",
+            "role": "cover",
+            "position": 0,
+            "title": "Acme Corp",
+            "url": "/contacts/1"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{a}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": "<any>",
+        "references": [
+          {
+            "model_type": "contact",
+            "model_key": "1",
+            "role": "gallery",
+            "position": 1,
+            "title": "Acme Corp",
+            "url": "/contacts/1"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/sync",
+        "body": {
+          "key": "1",
+          "role": "cover",
+          "entries": [
+            "{{a}}",
+            "{{b}}"
+          ]
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "the role cover holds one entry"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/detach",
+        "body": {
+          "key": "1",
+          "role": "cover",
+          "entries": [
+            "{{b}}"
+          ]
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{b}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": "<any>",
+        "references": []
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/1"
+          },
+          "file": {
+            "name": "brief.pdf",
+            "content_hex": "255044462d312e340a312030206f626a203c3c203e3e20656e646f626a0a747261696c6572203c3c203e3e0a2525454f460a"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "brief.pdf",
+          "folder": "<any>",
+          "kind": "<any>",
+          "source": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "brief": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/attach",
+        "body": {
+          "key": "1",
+          "role": "gallery",
+          "entries": [
+            "{{brief}}"
+          ]
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "this folder accepts image, not pdf"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/_test/references/sync",
+        "body": {
+          "key": "1",
+          "role": "gallery",
+          "entries": [
+            "{{a}}",
+            "01aaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      },
+      "status": 404,
+      "json": {
+        "message": "no entry `01aaaaaaaaaaaaaaaaaaaaaaaa`"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{a}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": "<any>",
+        "references": [
+          {
+            "model_type": "contact",
+            "model_key": "1",
+            "role": "gallery",
+            "position": 1,
+            "title": "Acme Corp",
+            "url": "/contacts/1"
+          }
+        ]
+      }
+    }
+  ]
+}

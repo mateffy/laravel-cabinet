@@ -1,0 +1,220 @@
+{
+  "description": "Folder paths (specification sections 2 and 6). `paths`: FolderPath::parse, with the normalized path or the error message, and whether the path is reserved for feeds (a segment starts with `@`; such paths can be listed but take no new folders or entries). `folder_names`: the name of a new user folder, trimmed, or the error. `children`: the path of a model's folder, where any key becomes one segment. `clean_file_names`: the name that an upload keeps.",
+  "paths": [
+    {
+      "path": "",
+      "valid": true,
+      "normalized": "",
+      "reserved": false
+    },
+    {
+      "path": "/",
+      "valid": true,
+      "normalized": "",
+      "reserved": false
+    },
+    {
+      "path": "contacts/42",
+      "valid": true,
+      "normalized": "contacts/42",
+      "reserved": false
+    },
+    {
+      "path": "/contacts/42/",
+      "valid": true,
+      "normalized": "contacts/42",
+      "reserved": false
+    },
+    {
+      "path": "Contacts/Ünïcode ✓",
+      "valid": true,
+      "normalized": "Contacts/Ünïcode ✓",
+      "reserved": false
+    },
+    {
+      "path": "a//b",
+      "valid": false,
+      "error": "the path `a//b` is not valid: it has an empty segment"
+    },
+    {
+      "path": "a/./b",
+      "valid": false,
+      "error": "the path `a/./b` is not valid: it has a `.` or `..` segment"
+    },
+    {
+      "path": "a/../b",
+      "valid": false,
+      "error": "the path `a/../b` is not valid: it has a `.` or `..` segment"
+    },
+    {
+      "path": "..",
+      "valid": false,
+      "error": "the path `..` is not valid: it has a `.` or `..` segment"
+    },
+    {
+      "path": "a/\u0000b",
+      "valid": false,
+      "error": "the path `a/\u0000b` is not valid: it has a control character or a backslash"
+    },
+    {
+      "path": "a/b\u0007",
+      "valid": false,
+      "error": "the path `a/b\u0007` is not valid: it has a control character or a backslash"
+    },
+    {
+      "path": "a\\b",
+      "valid": false,
+      "error": "the path `a\\b` is not valid: it has a control character or a backslash"
+    },
+    {
+      "path": " a",
+      "valid": false,
+      "error": "the path ` a` is not valid: a segment starts or ends with a space"
+    },
+    {
+      "path": "a/b ",
+      "valid": false,
+      "error": "the path `a/b ` is not valid: a segment starts or ends with a space"
+    },
+    {
+      "path": "connections/teams/@recent",
+      "valid": true,
+      "normalized": "connections/teams/@recent",
+      "reserved": true
+    },
+    {
+      "path": "a@b/c",
+      "valid": true,
+      "normalized": "a@b/c",
+      "reserved": false
+    },
+    {
+      "path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "valid": false,
+      "error": "the path `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` is not valid: a segment is longer than 255 bytes"
+    },
+    {
+      "path": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+      "valid": false,
+      "error": "the path `yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy` is not valid: it is longer than 512 bytes"
+    }
+  ],
+  "folder_names": [
+    {
+      "name": "Site visit",
+      "valid": true,
+      "stored": "Site visit"
+    },
+    {
+      "name": "  Q1 2026 ",
+      "valid": true,
+      "stored": "Q1 2026"
+    },
+    {
+      "name": "a/b",
+      "valid": false,
+      "error": "the path `a/b` is not valid: a name can't contain `/`"
+    },
+    {
+      "name": "..",
+      "valid": false,
+      "error": "the path `..` is not valid: it has a `.` or `..` segment"
+    },
+    {
+      "name": "@recent",
+      "valid": false,
+      "error": "the path `@recent` is not valid: a segment that starts with `@` is reserved"
+    },
+    {
+      "name": "mail@home",
+      "valid": true,
+      "stored": "mail@home"
+    },
+    {
+      "name": "tab\there",
+      "valid": false,
+      "error": "the path `tab\there` is not valid: it has a control character or a backslash"
+    },
+    {
+      "name": "",
+      "valid": false,
+      "error": "the path `` is not valid: it has an empty segment"
+    }
+  ],
+  "children": [
+    {
+      "base": "contacts",
+      "key": "42",
+      "path": "contacts/42"
+    },
+    {
+      "base": "contacts",
+      "key": "a/b",
+      "path": "contacts/a_b"
+    },
+    {
+      "base": "contacts",
+      "key": "..",
+      "path": "contacts/__"
+    },
+    {
+      "base": "contacts",
+      "key": ".",
+      "path": "contacts/_"
+    },
+    {
+      "base": "contacts",
+      "key": "",
+      "path": "contacts/_"
+    },
+    {
+      "base": "contacts",
+      "key": "  spaced  ",
+      "path": "contacts/spaced"
+    },
+    {
+      "base": "contacts",
+      "key": "tab\tkey",
+      "path": "contacts/tab_key"
+    },
+    {
+      "base": "contacts",
+      "key": "ok-key",
+      "path": "contacts/ok-key"
+    }
+  ],
+  "clean_file_names": [
+    {
+      "name": "../../etc/passwd",
+      "clean": "passwd"
+    },
+    {
+      "name": "C:\\Users\\me\\report.pdf",
+      "clean": "report.pdf"
+    },
+    {
+      "name": ".env",
+      "clean": "env"
+    },
+    {
+      "name": "  \u0000 ",
+      "clean": "file"
+    },
+    {
+      "name": "...hidden.txt",
+      "clean": "hidden.txt"
+    },
+    {
+      "name": "  spaced name.pdf  ",
+      "clean": "spaced name.pdf"
+    },
+    {
+      "name": "tab\tname.txt",
+      "clean": "tabname.txt"
+    },
+    {
+      "name": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.txt",
+      "clean": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "oauth",
+  "app": { "model": "contact", "authorizer": "allow-all" },
+  "steps": [
+    {
+      "request": { "method": "GET", "path": "/cabinet/connections/connect/graph", "query": { "name": "Marketing", "mount": "connections/marketing" } },
+      "status": 302
+    },
+    {
+      "request": { "method": "GET", "path": "/cabinet/connections/connect/graph" },
+      "status": 422,
+      "json": { "message": "give the connection a mount" }
+    },
+    {
+      "request": { "method": "GET", "path": "/cabinet/connections/connect/nope", "query": { "name": "x", "mount": "connections/x" } },
+      "status": 422,
+      "json": { "message": "no connector `nope`" }
+    },
+    {
+      "request": { "method": "GET", "path": "/cabinet/connections/callback/graph" },
+      "status": 422,
+      "json": { "message": "the callback has no state" }
+    },
+    {
+      "request": { "method": "GET", "path": "/cabinet/connections/callback/graph", "query": { "code": "the-code", "state": "bogus" } },
+      "status": 403,
+      "json": { "message": "this action is not allowed" }
+    },
+    {
+      "request": { "method": "GET", "path": "/cabinet/connections/callback/graph", "query": { "error": "access_denied", "error_description": "The user refused" } },
+      "status": 422,
+      "json": { "message": "the provider refused: The user refused" }
+    }
+  ]
+}

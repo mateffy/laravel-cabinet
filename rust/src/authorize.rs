@@ -7,10 +7,11 @@ use laravel::auth::Authenticatable;
 use laravel::http::Request;
 use serde::Serialize;
 
-use crate::{FolderPath, Kind};
+use crate::registry::registry;
+use crate::{Entry, Error, FolderPath, Kind};
 
 /// What a request to the HTTP API wants to do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     /// List a folder, or show, download, or preview an entry.
@@ -21,15 +22,22 @@ pub enum Action {
     Update,
     /// Delete an entry or a folder.
     Delete,
+    /// List, add, change, or remove connections.
+    Manage,
+    /// Run the server action with this name, such as `send-to-client`.
+    Run(String),
 }
 
-/// What an action is done to: a folder, or an entry in a folder.
+/// What an action is done to: a folder, and the entry or the connection when there is one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
-    /// The folder: the one listed or added to, or the one that holds the entry.
+    /// The folder: the one listed or added to, the one that holds the entry, or the mount of the
+    /// connection.
     pub folder: FolderPath,
     /// The entry, for actions on one.
     pub entry: Option<TargetEntry>,
+    /// The connection's ID, for actions on one.
+    pub connection: Option<String>,
 }
 
 /// The entry an action is done to.
@@ -119,5 +127,70 @@ impl Authorizer for AllowAll {
 impl fmt::Debug for dyn Authorizer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Authorizer")
+    }
+}
+
+/// Asks the app's authorizer whether `request` may do `action` to `folder`, or to `entry` in it.
+/// A refusal, or no authorizer, is a 403. Use it in handlers of your own, such as one that
+/// attaches entries that a user picked.
+pub async fn authorize_request(
+    request: &Request,
+    action: Action,
+    folder: &FolderPath,
+    entry: Option<&Entry>,
+) -> laravel::Result<()> {
+    allow(request, action, folder, entry).await
+}
+
+pub(crate) async fn allow(
+    request: &Request,
+    action: Action,
+    folder: &FolderPath,
+    entry: Option<&Entry>,
+) -> laravel::Result<()> {
+    let target = Target {
+        folder: folder.clone(),
+        entry: entry.map(|entry| TargetEntry {
+            id: entry.id.clone(),
+            kind: entry.kind,
+            source: entry.source.clone(),
+        }),
+        connection: entry.and_then(|entry| entry.remote.as_ref().map(|remote| remote.connection_id.clone())),
+    };
+    decide(request, action, target).await
+}
+
+/// As [`allow`], with a connection as the target: its mount and its ID go to the authorizer.
+pub(crate) async fn allow_connection(
+    request: &Request,
+    action: Action,
+    connection: &crate::Connection,
+    entry: Option<&Entry>,
+) -> laravel::Result<()> {
+    decide(
+        request,
+        action,
+        Target {
+            folder: connection.mount.clone(),
+            entry: entry.map(|entry| TargetEntry {
+                id: entry.id.clone(),
+                kind: entry.kind,
+                source: entry.source.clone(),
+            }),
+            connection: Some(connection.id.clone()),
+        },
+    )
+    .await
+}
+
+async fn decide(request: &Request, action: Action, target: Target) -> laravel::Result<()> {
+    let registry = registry().await.map_err(Error::into_laravel)?;
+    let Some(authorizer) = registry.authorizer.as_ref() else {
+        return Err(Error::Forbidden.into_laravel());
+    };
+    if authorizer.authorize(request, action, target).await? {
+        Ok(())
+    } else {
+        Err(Error::Forbidden.into_laravel())
     }
 }

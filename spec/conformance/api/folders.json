@@ -1,0 +1,417 @@
+{
+  "name": "folders",
+  "app": {
+    "model": "contact",
+    "authorizer": "allow-all"
+  },
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders"
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "",
+          "name": "",
+          "label": "Files",
+          "kind": "structure",
+          "editable": false
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          }
+        ],
+        "folders": [
+          {
+            "path": "contacts",
+            "name": "contacts",
+            "label": "Contacts",
+            "kind": "structure",
+            "editable": false
+          }
+        ],
+        "entries": [],
+        "remote": [],
+        "cursor": null,
+        "actions": "<any>",
+        "rules": {
+          "accepts": [],
+          "sources": [],
+          "max_bytes": null,
+          "single": false,
+          "variants": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "contacts"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "contacts",
+          "name": "contacts",
+          "label": "Contacts",
+          "kind": "structure",
+          "editable": false
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          },
+          {
+            "path": "contacts",
+            "label": "Contacts"
+          }
+        ],
+        "folders": [
+          {
+            "path": "contacts/1",
+            "name": "1",
+            "label": "Acme Corp",
+            "kind": "model",
+            "editable": false
+          },
+          {
+            "path": "contacts/2",
+            "name": "2",
+            "label": "Globex",
+            "kind": "model",
+            "editable": false
+          }
+        ],
+        "entries": [],
+        "remote": [],
+        "cursor": null,
+        "actions": "<any>",
+        "rules": {
+          "accepts": [],
+          "sources": [],
+          "max_bytes": null,
+          "single": false,
+          "variants": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/folders",
+        "body": {
+          "parent": "contacts/1",
+          "name": "Site visit"
+        }
+      },
+      "status": 201,
+      "json": {
+        "path": "contacts/1/Site visit",
+        "name": "Site visit",
+        "label": "Site visit",
+        "kind": "dynamic",
+        "editable": true
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "contacts/1"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "contacts/1",
+          "name": "1",
+          "label": "Acme Corp",
+          "kind": "model",
+          "editable": false
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          },
+          {
+            "path": "contacts",
+            "label": "Contacts"
+          },
+          {
+            "path": "contacts/1",
+            "label": "Acme Corp"
+          }
+        ],
+        "folders": [
+          {
+            "path": "contacts/1/photos",
+            "name": "photos",
+            "label": "Photos",
+            "kind": "fixed",
+            "editable": false
+          },
+          {
+            "path": "contacts/1/documents",
+            "name": "documents",
+            "label": "Documents",
+            "kind": "fixed",
+            "editable": false
+          },
+          {
+            "path": "contacts/1/Site visit",
+            "name": "Site visit",
+            "label": "Site visit",
+            "kind": "dynamic",
+            "editable": true
+          }
+        ],
+        "entries": [],
+        "remote": [],
+        "cursor": null,
+        "actions": "<any>",
+        "rules": {
+          "accepts": [],
+          "sources": [],
+          "max_bytes": null,
+          "single": false,
+          "variants": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "contacts/1",
+          "search": "site"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "contacts/1",
+          "name": "1",
+          "label": "Acme Corp",
+          "kind": "model",
+          "editable": false
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          },
+          {
+            "path": "contacts",
+            "label": "Contacts"
+          },
+          {
+            "path": "contacts/1",
+            "label": "Acme Corp"
+          }
+        ],
+        "folders": [
+          {
+            "path": "contacts/1/Site visit",
+            "name": "Site visit",
+            "label": "Site visit",
+            "kind": "dynamic",
+            "editable": true
+          }
+        ],
+        "entries": [],
+        "remote": [],
+        "cursor": null,
+        "actions": "<any>",
+        "rules": {
+          "accepts": [],
+          "sources": [],
+          "max_bytes": null,
+          "single": false,
+          "variants": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/cabinet/folders",
+        "body": {
+          "path": "contacts/1/Site visit",
+          "name": "Visit"
+        }
+      },
+      "status": 200,
+      "json": {
+        "path": "contacts/1/Visit",
+        "name": "Visit",
+        "label": "Visit",
+        "kind": "dynamic",
+        "editable": true
+      }
+    },
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/cabinet/folders",
+        "body": {
+          "path": "contacts/1/Visit",
+          "parent": "contacts/2"
+        }
+      },
+      "status": 200,
+      "json": {
+        "path": "contacts/2/Visit",
+        "name": "Visit",
+        "label": "Visit",
+        "kind": "dynamic",
+        "editable": true
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/folders",
+        "body": {
+          "parent": "contacts/2",
+          "name": "Visit"
+        }
+      },
+      "status": 409,
+      "json": {
+        "message": "a folder `contacts/2/Visit` already exists"
+      }
+    },
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/cabinet/folders",
+        "body": {
+          "path": "contacts/2/Visit"
+        }
+      },
+      "status": 204
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "contacts/2"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "contacts/2",
+          "name": "2",
+          "label": "Globex",
+          "kind": "model",
+          "editable": false
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          },
+          {
+            "path": "contacts",
+            "label": "Contacts"
+          },
+          {
+            "path": "contacts/2",
+            "label": "Globex"
+          }
+        ],
+        "folders": [
+          {
+            "path": "contacts/2/photos",
+            "name": "photos",
+            "label": "Photos",
+            "kind": "fixed",
+            "editable": false
+          },
+          {
+            "path": "contacts/2/documents",
+            "name": "documents",
+            "label": "Documents",
+            "kind": "fixed",
+            "editable": false
+          }
+        ],
+        "entries": [],
+        "remote": [],
+        "cursor": null,
+        "actions": "<any>",
+        "rules": {
+          "accepts": [],
+          "sources": [],
+          "max_bytes": null,
+          "single": false,
+          "variants": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/folders",
+        "body": {
+          "parent": "",
+          "name": "@recent"
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "the path `@recent` is not valid: a segment that starts with `@` is reserved"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/folders",
+        "body": {
+          "parent": "",
+          "name": "a/b"
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "the path `a/b` is not valid: a name can't contain `/`"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "nowhere"
+        }
+      },
+      "status": 404,
+      "json": {
+        "message": "no folder `nowhere`"
+      }
+    },
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/cabinet/folders"
+      },
+      "status": 403,
+      "json": {
+        "message": "the folder `` is fixed in code"
+      }
+    }
+  ]
+}

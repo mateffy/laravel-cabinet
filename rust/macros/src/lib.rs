@@ -1,5 +1,6 @@
 //! The derive macros of [laravel-cabinet](https://docs.rs/laravel-cabinet). Use them through the
-//! `cabinet` crate: `#[derive(cabinet::Variants)]` and `#[derive(cabinet::Folders)]`.
+//! `cabinet` crate: `#[derive(cabinet::Variants)]`, `#[derive(cabinet::Folders)]`, and
+//! `#[derive(cabinet::References)]`.
 
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as TokenStream2};
@@ -45,6 +46,8 @@ pub fn derive_variants(input: TokenStream) -> TokenStream {
 ///     Videos,
 ///     #[folder("avatar", accepts = [Image], single)]
 ///     Avatar,
+///     #[folder("contracts", disk = "private", validate = crate::rules::signed_pdf)]
+///     Contracts,
 /// }
 /// ```
 ///
@@ -52,14 +55,39 @@ pub fn derive_variants(input: TokenStream) -> TokenStream {
 /// `label` is the name the browser shows (default: the path name, capitalized). `accepts` lists
 /// `cabinet::Kind`s, `sources` lists types that implement `cabinet::sources::Source`, `variants`
 /// lists values of the app's `Variants` enum, `max_megabytes` limits files, and `single` keeps one
-/// entry at most.
+/// entry at most. `disk` names the disk for new files, and `validate` names a
+/// `fn(&cabinet::Candidate<'_>) -> Result<(), String>` that runs after the rules.
 #[proc_macro_derive(Folders, attributes(folder))]
 pub fn derive_folders(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     folders(&input).unwrap_or_else(syn::Error::into_compile_error).into()
 }
 
-/// One item in `#[variant(..)]` or `#[folder(..)]`.
+/// Derives `cabinet::references::References` for a fieldless enum of roles.
+///
+/// ```ignore
+/// #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, cabinet::References)]
+/// pub enum ListingRef {
+///     #[reference("cover", one, accepts = [Image])]
+///     Cover,
+///     #[reference("gallery", accepts = [Image], max = 20, max_megabytes = 10)]
+///     Gallery,
+///     #[reference("contract", one, accepts = [Pdf], sources = [Disk], on_delete = Restrict)]
+///     Contract,
+/// }
+/// ```
+///
+/// The first string is the role's name in the database (default: the variant's name in snake
+/// case). `one` holds one entry, and `many` (the default) an ordered list. `accepts`, `sources`,
+/// and `max_megabytes` work as in folders. `max` limits a list, and `on_delete` is `Detach` (the
+/// default) or `Restrict`.
+#[proc_macro_derive(References, attributes(reference))]
+pub fn derive_references(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    references(&input).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// One item in `#[variant(..)]`, `#[folder(..)]`, or `#[reference(..)]`.
 enum Item {
     Literal(LitStr),
     Call(Ident, Punctuated<Expr, Token![,]>),
@@ -197,6 +225,7 @@ fn variants(input: &DeriveInput) -> syn::Result<TokenStream2> {
     })
 }
 
+#[expect(clippy::too_many_lines, reason = "one match over the options of `#[folder]`")]
 fn folders(input: &DeriveInput) -> syn::Result<TokenStream2> {
     let ident = &input.ident;
     let (impl_generics, type_generics, where_clause) = input.generics.split_for_impl();
@@ -205,10 +234,14 @@ fn folders(input: &DeriveInput) -> syn::Result<TokenStream2> {
     let mut segments = Vec::new();
     let mut labels = Vec::new();
     let mut rules = Vec::new();
+    let mut disks = Vec::new();
+    let mut validators = Vec::new();
     for variant in &variants {
         let mut segment = LitStr::new(&snake_case(&variant.ident.to_string()), variant.ident.span());
         let mut label: Option<LitStr> = None;
         let mut parts = Vec::new();
+        let mut disk = quote!(::core::option::Option::None);
+        let mut validate = quote!(::core::option::Option::None);
         for item in items(&variant.attrs, "folder")? {
             match item {
                 Item::Literal(literal) => segment = literal,
@@ -231,10 +264,18 @@ fn folders(input: &DeriveInput) -> syn::Result<TokenStream2> {
                         }
                     }
                     "max_megabytes" => parts.push(quote!(.max_megabytes(#value))),
+                    "disk" => {
+                        let disk_name = expect_str(&value, "a disk name in quotes")?;
+                        disk = quote!(::core::option::Option::Some(#disk_name));
+                    }
+                    "validate" => {
+                        validate = quote_spanned!(value.span()=>
+                            ::core::option::Option::Some(#value as ::cabinet::Validator));
+                    }
                     _ => {
                         return Err(syn::Error::new(
                             key.span(),
-                            "expected `label`, `accepts`, `sources`, `variants`, or `max_megabytes`",
+                            "expected `label`, `accepts`, `sources`, `variants`, `max_megabytes`, `disk`, or `validate`",
                         ));
                     }
                 },
@@ -254,6 +295,8 @@ fn folders(input: &DeriveInput) -> syn::Result<TokenStream2> {
         segments.push(segment);
         labels.push(label);
         rules.push(quote!(::cabinet::Rules::new() #(#parts)*));
+        disks.push(disk);
+        validators.push(validate);
     }
     check_unique(&segments)?;
     Ok(quote! {
@@ -278,6 +321,97 @@ fn folders(input: &DeriveInput) -> syn::Result<TokenStream2> {
             fn rules(self) -> ::cabinet::Rules {
                 match self {
                     #(Self::#idents => #rules,)*
+                }
+            }
+
+            fn disk(self) -> ::core::option::Option<&'static str> {
+                match self {
+                    #(Self::#idents => #disks,)*
+                }
+            }
+
+            fn validate(self) -> ::core::option::Option<::cabinet::Validator> {
+                match self {
+                    #(Self::#idents => #validators,)*
+                }
+            }
+        }
+    })
+}
+
+fn references(input: &DeriveInput) -> syn::Result<TokenStream2> {
+    let ident = &input.ident;
+    let (impl_generics, type_generics, where_clause) = input.generics.split_for_impl();
+    let variants = unit_variants(input, "References")?;
+    let mut idents = Vec::new();
+    let mut names = Vec::new();
+    let mut roles = Vec::new();
+    for variant in &variants {
+        let mut name = LitStr::new(&snake_case(&variant.ident.to_string()), variant.ident.span());
+        let mut start = quote!(::cabinet::Role::many());
+        let mut parts = Vec::new();
+        for item in items(&variant.attrs, "reference")? {
+            match item {
+                Item::Literal(literal) => name = literal,
+                Item::Flag(flag) if flag == "one" => start = quote!(::cabinet::Role::one()),
+                Item::Flag(flag) if flag == "many" => start = quote!(::cabinet::Role::many()),
+                Item::Flag(flag) => return Err(syn::Error::new(flag.span(), "expected `one` or `many`")),
+                Item::Assign(key, value) => match key.to_string().as_str() {
+                    "accepts" => {
+                        for kind in list(&value) {
+                            let kind = expect_ident(kind, "a kind, such as `Image`")?;
+                            parts.push(quote!(.accepts([::cabinet::Kind::#kind])));
+                        }
+                    }
+                    "sources" => {
+                        for source in list(&value) {
+                            parts.push(quote_spanned!(source.span()=> .source::<#source>()));
+                        }
+                    }
+                    "max_megabytes" => parts.push(quote!(.max_megabytes(#value))),
+                    "max" => parts.push(quote!(.max(#value))),
+                    "on_delete" => {
+                        let on_delete = expect_ident(&value, "`Detach` or `Restrict`")?;
+                        if !["Detach", "Restrict"].contains(&on_delete.to_string().as_str()) {
+                            return Err(syn::Error::new(on_delete.span(), "expected `Detach` or `Restrict`"));
+                        }
+                        parts.push(quote!(.on_delete(::cabinet::OnDelete::#on_delete)));
+                    }
+                    _ => {
+                        return Err(syn::Error::new(
+                            key.span(),
+                            "expected `accepts`, `sources`, `max_megabytes`, `max`, or `on_delete`",
+                        ));
+                    }
+                },
+                Item::Call(call, _) => return Err(syn::Error::new(call.span(), "expected `key = value`")),
+            }
+        }
+        let value = name.value();
+        if value.is_empty() || value.len() > 64 {
+            return Err(syn::Error::new(name.span(), "a role name has 1 to 64 bytes"));
+        }
+        idents.push(&variant.ident);
+        names.push(name);
+        roles.push(quote!(#start #(#parts)*));
+    }
+    check_unique(&names)?;
+    Ok(quote! {
+        #[automatically_derived]
+        impl #impl_generics ::cabinet::references::References for #ident #type_generics #where_clause {
+            fn all() -> &'static [Self] {
+                &[#(Self::#idents),*]
+            }
+
+            fn name(self) -> &'static str {
+                match self {
+                    #(Self::#idents => #names,)*
+                }
+            }
+
+            fn role(self) -> ::cabinet::Role {
+                match self {
+                    #(Self::#idents => #roles,)*
                 }
             }
         }

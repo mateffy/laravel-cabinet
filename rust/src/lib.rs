@@ -3,7 +3,9 @@
 //! Each model has a folder of its own, from its key, with fixed folders that you declare in code.
 //! Users add folders anywhere inside them, also inside fixed folders. A folder holds entries: a
 //! file on a disk, a link (to a web page, or to an ID like `spotify:track:…`), a video on
-//! YouTube or Vimeo, or a model of your app. Image variants are a typed enum that you define once.
+//! YouTube or Vimeo, or a model of your app. Each entry has one home folder and owns its bytes.
+//! Models use entries in roles, such as a cover image, with references. Image variants are a typed
+//! enum that you define once.
 //!
 //! ```ignore
 //! #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, cabinet::Variants)]
@@ -27,7 +29,7 @@
 //!     }
 //! }
 //!
-//! contact.files(ContactFolder::Images).add(upload).await?;
+//! let entry = contact.files(ContactFolder::Images).add_upload(&upload).await?;
 //! let url = entry.url(Variant::Thumb).await?;
 //! ```
 //!
@@ -37,10 +39,15 @@
 #[cfg(not(any(feature = "postgres", feature = "mysql", feature = "sqlite")))]
 compile_error!("enable at least one database feature of laravel-cabinet: `postgres`, `mysql`, or `sqlite`");
 
+pub mod actions;
 mod authorize;
 mod config;
+mod connection;
+pub mod connectors;
+mod credentials;
 mod entry;
 mod error;
+pub mod events;
 mod file;
 pub mod folder;
 mod folders;
@@ -50,9 +57,12 @@ mod listing;
 mod path;
 mod provider;
 mod record;
+pub mod references;
 mod registry;
+pub mod remote;
 pub mod sources;
-mod tables;
+pub mod sync;
+pub mod tables;
 pub mod transform;
 mod variant;
 
@@ -61,18 +71,35 @@ pub mod tenants;
 
 pub mod console;
 
-pub use authorize::{Action, AllowAll, Authorizer, Target, TargetEntry, authorize_with};
+#[cfg(test)]
+mod conformance;
+
+pub use authorize::{Action, AllowAll, Authorizer, Target, TargetEntry, authorize_request, authorize_with};
 pub use config::CabinetConfig;
-pub use entry::{Entry, EntryData, EntryTarget, Preview};
-pub use error::{Error, Result};
-pub use file::{Added, Contents, MadeVariant, StoredFile};
+pub use connection::{
+    Connection, ConnectionData, ConnectionState, NewConnection, OnChange, OnRemoteDelete, SyncPolicy,
+};
+pub use connectors::{
+    Capabilities, Changes, Connect, Connector, ConnectorField, ConnectorInfo, Dropbox, FieldType, Google, Graph,
+    Identity, RemoteItem, RemoteItemData, RemotePage,
+};
+#[cfg(feature = "filesystem")]
+pub use connectors::{Ftp, S3, Sftp, Webdav};
+pub use entry::{Entry, EntryData, Preview, RecordRef, Remote, SyncData};
+pub use error::{Error, Result, reject};
+pub use file::{Added, Contents, LayoutEntry, MadeVariant, StoredFile};
 pub use folder::{Collection, Folder};
-pub use folders::{FolderSet, Folders, HasFolder, HasFolderExt, NoFolders, Rules};
+pub use folders::{Candidate, FolderSet, Folders, HasFolder, HasFolderExt, NoFolders, Rules, Validator};
 pub use kind::Kind;
 pub use listing::{Breadcrumb, FolderInfo, Listing};
 pub use path::FolderPath;
 pub use provider::{CabinetServiceProvider, migrations};
 pub use record::Placeable;
+pub use references::{
+    HasReferences, HasReferencesExt, OnDelete, Reference, ReferenceData, ReferenceSet, References, Role,
+};
+pub use remote::{SyncRemoteEntry, max_remote_bytes};
+pub use sync::{MAX_ATTEMPTS, SyncConnection, SyncSummary};
 pub use variant::{Fit, Format, NoVariants, Spec, Variants};
 
 /// Derives [`Variants`] for an enum of image variants: `#[variant(cover(320, 320), format = Webp)]`.
@@ -81,5 +108,9 @@ pub use laravel_cabinet_macros::Variants;
 /// Derives [`Folders`] for an enum of fixed folders: `#[folder("images", accepts = [Image])]`.
 pub use laravel_cabinet_macros::Folders;
 
-/// The time format of the JSON the HTTP API returns, and of `created_at` on entries.
+/// Derives [`References`] for an enum of roles:
+/// `#[reference("cover", one, accepts = [Image])]`.
+pub use laravel_cabinet_macros::References;
+
+/// The time format of entries and references.
 pub(crate) type Timestamp = laravel::time::Timestamp;

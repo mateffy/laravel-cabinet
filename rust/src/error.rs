@@ -12,7 +12,8 @@ pub enum Error {
         /// Why it isn't valid.
         reason: &'static str,
     },
-    /// The folder doesn't accept this entry: the wrong kind, the wrong source, or too large.
+    /// The folder or the role doesn't accept this entry (the wrong kind, the wrong source, or too
+    /// large), or a hook or a validator refused it.
     #[error("{0}")]
     #[status(422)]
     Rejected(String),
@@ -28,10 +29,15 @@ pub enum Error {
     #[error("the folder `{0}` is fixed in code")]
     #[status(403)]
     FixedFolder(String),
-    /// A dynamic folder with this path already exists, or a folder would move into itself.
+    /// A user folder with this path exists already, a folder would move into itself, or a model
+    /// uses the entry in a role that restricts deletion.
     #[error("{0}")]
     #[status(409)]
     Conflict(String),
+    /// No connection with this ID.
+    #[error("no connection `{0}`")]
+    #[status(404)]
+    ConnectionNotFound(String),
     /// No variant with this name: it isn't in the registered `Variants` enum.
     #[error("no variant `{0}`")]
     #[status(404)]
@@ -40,6 +46,10 @@ pub enum Error {
     #[error("no source `{0}`")]
     #[status(422)]
     UnknownSource(String),
+    /// No connector with this name is registered.
+    #[error("no connector `{0}`")]
+    #[status(422)]
+    UnknownConnector(String),
     /// No registered source recognizes this URL.
     #[error("no source recognizes `{0}`")]
     #[status(422)]
@@ -48,6 +58,15 @@ pub enum Error {
     #[error("this action is not allowed")]
     #[status(403)]
     Forbidden,
+    /// An external system refused the request or didn't answer as expected.
+    #[error("{0}")]
+    #[status(502)]
+    Connector(String),
+    /// The account of a connection is no longer authorized: the connector answered 401, or its
+    /// token couldn't be refreshed. The sync marks the connection `failed`.
+    #[error("{0}")]
+    #[status(401)]
+    Unauthorized(String),
     /// An error from Laravel, such as a database or a disk error.
     #[error("{0}")]
     Laravel(laravel::Error),
@@ -72,6 +91,12 @@ impl Error {
 /// A result with a cabinet [`Error`].
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
+/// Refuses an action with `message`, from a hook, a validator, or code of your own. The HTTP API
+/// answers with a 422 and the message.
+pub fn reject(message: impl Into<String>) -> Error {
+    Error::Rejected(message.into())
+}
+
 impl Error {
     pub(crate) fn invalid_path(path: impl Into<String>, reason: &'static str) -> Self {
         Self::InvalidPath {
@@ -91,4 +116,9 @@ macro_rules! from_laravel {
     )*};
 }
 
-from_laravel!(laravel::db::sqlx::Error, serde_json::Error, std::io::Error);
+from_laravel!(
+    laravel::db::sqlx::Error,
+    laravel::http::client::Error,
+    serde_json::Error,
+    std::io::Error,
+);

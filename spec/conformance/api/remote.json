@@ -1,0 +1,392 @@
+{
+  "name": "remote",
+  "app": {
+    "model": "contact",
+    "authorizer": "allow-all"
+  },
+  "steps": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/connections",
+        "body": {
+          "connector": "test",
+          "name": "Media",
+          "mount": "connections/media",
+          "config": {},
+          "credentials": {}
+        }
+      },
+      "status": 201,
+      "json": {
+        "id": "<id>",
+        "connector": "test",
+        "mount": "connections/media",
+        "state": "<any>",
+        "error": "<any>",
+        "synced_at": "<any>",
+        "policy": "<any>",
+        "rules": "<any>",
+        "capabilities": "<any>",
+        "name": "Media"
+      },
+      "capture": {
+        "connection": "id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/remote-entries",
+        "body": {
+          "connection": "{{connection}}",
+          "item": "f1"
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "folder": "connections/media",
+          "name": "front.png",
+          "kind": "image",
+          "source": "test",
+          "size": null,
+          "mime": null,
+          "url": "https://test.example/f1",
+          "download_url": null,
+          "variants": {
+            "thumb": "/cabinet/connections/{{connection}}/thumbnails/f1"
+          },
+          "preview": {
+            "type": "image",
+            "url": "/cabinet/connections/{{connection}}/thumbnails/f1"
+          },
+          "info": {
+            "title": "front.png",
+            "author": null,
+            "thumbnail": "/cabinet/connections/{{connection}}/thumbnails/f1",
+            "duration": null,
+            "url": "https://test.example/f1"
+          },
+          "position": 0,
+          "created_at": "<time>",
+          "sync": {
+            "state": "pending",
+            "connection": "{{connection}}",
+            "synced_at": null,
+            "version": "v1",
+            "error": null
+          },
+          "extra": {}
+        },
+        "replaced": []
+      },
+      "capture": {
+        "remote": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/remote-entries",
+        "body": {
+          "connection": "{{connection}}",
+          "item": "f1"
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "{{remote}}",
+          "name": "front.png",
+          "source": "test",
+          "folder": "<any>",
+          "kind": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "connections/media"
+          },
+          "file": {
+            "name": "local.png",
+            "content_hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+          }
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "mounts are read-only"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/folders",
+        "body": {
+          "parent": "connections/media",
+          "name": "Local"
+        }
+      },
+      "status": 422,
+      "json": {
+        "message": "mounts are read-only"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/actions/refresh",
+        "body": {
+          "entries": [
+            "{{remote}}"
+          ]
+        }
+      },
+      "status": 200,
+      "json": {
+        "message": null,
+        "refresh": true,
+        "download_url": null,
+        "redirect_url": null,
+        "entries": []
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/actions/copy-to-cabinet",
+        "body": {
+          "entries": [
+            "{{remote}}"
+          ],
+          "input": {
+            "folder": "contacts/1"
+          }
+        }
+      },
+      "status": 200,
+      "json": {
+        "message": null,
+        "refresh": true,
+        "download_url": null,
+        "redirect_url": null,
+        "entries": [
+          {
+            "id": "<id>",
+            "folder": "contacts/1",
+            "name": "front.png",
+            "kind": "image",
+            "source": "disk",
+            "sync": null,
+            "size": "<any>",
+            "mime": "<any>",
+            "url": "<any>",
+            "download_url": "<any>",
+            "variants": "<any>",
+            "preview": "<any>",
+            "info": "<any>",
+            "position": "<any>",
+            "created_at": "<any>",
+            "extra": "<any>"
+          }
+        ]
+      },
+      "capture": {
+        "copy": "entries.0.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/actions/detach",
+        "body": {
+          "entries": [
+            "{{remote}}"
+          ]
+        }
+      },
+      "status": 200,
+      "json": {
+        "message": null,
+        "refresh": true,
+        "download_url": null,
+        "redirect_url": null,
+        "entries": [
+          {
+            "id": "{{remote}}",
+            "folder": "connections/media",
+            "name": "front.png",
+            "kind": "image",
+            "source": "disk",
+            "sync": null,
+            "size": "<any>",
+            "mime": "<any>",
+            "url": "<any>",
+            "download_url": "<any>",
+            "variants": "<any>",
+            "preview": "<any>",
+            "info": "<any>",
+            "position": "<any>",
+            "created_at": "<any>",
+            "extra": "<any>"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/links",
+        "body": {
+          "folder": "contacts/1",
+          "url": "https://example.com/report"
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "example.com∕report",
+          "source": "link",
+          "kind": "link",
+          "folder": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "link": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/actions/refresh",
+        "body": {
+          "entries": [
+            "{{link}}"
+          ]
+        }
+      },
+      "status": 200,
+      "json": {
+        "message": null,
+        "refresh": true,
+        "download_url": null,
+        "redirect_url": null,
+        "entries": [
+          {
+            "id": "{{link}}",
+            "source": "link",
+            "sync": null,
+            "folder": "<any>",
+            "name": "<any>",
+            "kind": "<any>",
+            "size": "<any>",
+            "mime": "<any>",
+            "url": "<any>",
+            "download_url": "<any>",
+            "variants": "<any>",
+            "preview": "<any>",
+            "info": "<any>",
+            "position": "<any>",
+            "created_at": "<any>",
+            "extra": "<any>"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{remote}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": {
+          "id": "{{remote}}",
+          "source": "disk",
+          "sync": null,
+          "folder": "connections/media",
+          "name": "<any>",
+          "kind": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "extra": "<any>"
+        },
+        "references": []
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/entries/{{copy}}"
+      },
+      "status": 200,
+      "json": {
+        "entry": {
+          "id": "{{copy}}",
+          "source": "disk",
+          "sync": null,
+          "folder": "contacts/1",
+          "name": "<any>",
+          "kind": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "extra": "<any>"
+        },
+        "references": []
+      }
+    },
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/cabinet/connections/{{connection}}"
+      },
+      "status": 204
+    }
+  ]
+}

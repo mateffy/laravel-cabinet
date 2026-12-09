@@ -1,4 +1,4 @@
-//! Entries: files, sources, links, records, and what happens to stored files.
+//! Entries: files, sources, links, records, duplicates, and what happens to their files.
 
 mod common;
 
@@ -17,12 +17,16 @@ async fn files_are_stored_with_their_type_size_and_checksum(_app: Application) -
     let file = entry.file.clone().unwrap();
     assert_eq!(entry.kind, Kind::Pdf);
     assert_eq!(entry.source, "disk");
+    assert_eq!(file.disk, "local");
     assert_eq!(file.mime, "application/pdf");
     assert_eq!(file.size, PDF.len() as u64);
     assert_eq!(file.checksum.len(), 64);
-    assert!(file.path.starts_with("cabinet/files/"));
-    assert!(file.path.ends_with("/original.pdf"));
+    assert_eq!(file.path, format!("cabinet/{}/original.pdf", entry.id));
     disk.assert_exists(&file.path).await;
+    assert_eq!(cabinet::Entry::find_or_fail(&entry.id).await?, entry);
+
+    let readme = Folder::parse("inbox")?.add_bytes("README", "# Hello").await?;
+    assert_eq!(readme.file.unwrap().path, format!("cabinet/{}/original.bin", readme.id));
     Ok(())
 }
 
@@ -38,7 +42,10 @@ async fn folders_refuse_what_their_rules_dont_accept(_app: Application) -> larav
     let documents = ACME.files(ContactFolder::Documents);
     let large = vec![b'a'; 2 * 1024 * 1024];
     let error = documents.add_bytes("big.txt", large).await.unwrap_err();
-    assert!(error.to_string().contains("up to 1.0 MB"), "{error}");
+    assert_eq!(
+        error.to_string(),
+        "this folder accepts files of up to 1.0 MB, and this file has 2.0 MB"
+    );
     Ok(())
 }
 
@@ -60,7 +67,7 @@ async fn a_single_folder_keeps_the_newest_entry(_app: Application) -> laravel::R
 }
 
 #[laravel::test(app = common::create)]
-async fn entries_rename_move_copy_and_reorder(_app: Application) -> laravel::Result<()> {
+async fn entries_rename_move_duplicate_and_reorder(_app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
     let documents = ACME.files(ContactFolder::Documents);
     let mut a = documents.add_bytes("a.txt", "a").await?;
@@ -73,9 +80,10 @@ async fn entries_rename_move_copy_and_reorder(_app: Application) -> laravel::Res
     let names: Vec<_> = documents.entries().await?.into_iter().map(|entry| entry.name).collect();
     assert_eq!(names, ["b.txt", "Alpha.txt"]);
 
-    let copy = a.copy_to(GLOBEX.files(ContactFolder::Documents).path()).await?;
-    assert_eq!(copy.usages().await?.len(), 1);
-    assert_eq!(a.usages().await?[0].id, copy.id);
+    let copy = a.duplicate_to(GLOBEX.files(ContactFolder::Documents).path()).await?;
+    assert_ne!(copy.id, a.id);
+    assert_eq!(copy.name, "Alpha.txt");
+    assert_ne!(copy.file.as_ref().unwrap().path, a.file.as_ref().unwrap().path);
 
     let mut moved = b.clone();
     assert!(moved.move_to(ACME.files(ContactFolder::Images).path()).await.is_err());
@@ -85,16 +93,50 @@ async fn entries_rename_move_copy_and_reorder(_app: Application) -> laravel::Res
 }
 
 #[laravel::test(app = common::create)]
-async fn a_file_is_deleted_with_its_last_entry(_app: Application) -> laravel::Result<()> {
+async fn each_entry_owns_its_bytes(_app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     let entry = ACME.files(ContactFolder::Documents).add_bytes("a.pdf", PDF).await?;
-    let copy = entry.copy_to(GLOBEX.files(ContactFolder::Documents).path()).await?;
-    let path = entry.file.clone().unwrap().path;
+    let copy = entry
+        .duplicate_to(GLOBEX.files(ContactFolder::Documents).path())
+        .await?;
+    let (path, copy_path) = (entry.file.clone().unwrap().path, copy.file.clone().unwrap().path);
 
     entry.delete().await?;
-    disk.assert_exists(&path).await;
-    copy.delete().await?;
     disk.assert_missing(&path).await;
+    disk.assert_exists(&copy_path).await;
+    copy.delete().await?;
+    disk.assert_missing(&copy_path).await;
+    Ok(())
+}
+
+#[cfg(feature = "native")]
+#[laravel::test(app = common::create)]
+async fn duplicates_copy_the_variants_too(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let images = ACME.files(ContactFolder::Images);
+    let photo = images.add_bytes("photo.png", png(80, 40)).await?;
+    let mut photo = cabinet::Entry::find_or_fail(&photo.id).await?;
+    assert!(photo.url(common::Variant::Thumb).await?.is_some());
+    app.get(format!("/cabinet/entries/{}/variants/thumb", photo.id))
+        .await
+        .assert_ok();
+    photo = cabinet::Entry::find_or_fail(&photo.id).await?;
+
+    let copy = photo.duplicate_to(images.path()).await?;
+    let thumb = &copy.file.as_ref().unwrap().variants["thumb"];
+    assert_eq!(thumb.path, format!("cabinet/{}/thumb.webp", copy.id));
+    disk.assert_exists(&thumb.path).await;
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn duplicates_of_links_and_records_copy_the_row(_app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let record = ACME.folder().add_record(&Contract { id: 7 }).await?;
+    let copy = record.duplicate_to(GLOBEX.folder().path()).await?;
+    assert_eq!(copy.record, record.record);
+    assert_eq!(copy.file, None);
+    assert_eq!(copy.info().title.as_deref(), Some("Contract #7"));
     Ok(())
 }
 

@@ -1,0 +1,1532 @@
+{
+  "description": "The tables of the specification (section 4). `tables`: the logical tables, in the column order of the migration `2026_12_10_000000_create_cabinet_tables`. Each table is made only when it doesn't exist. On MySQL and MariaDB every table has the charset utf8mb4 and the collation utf8mb4_bin. `cabinet_meta` holds the row (`schema_version`, `2`). `drivers`: what each database reports after the Rust migration, as Laravel Rust's schema inspection gives it (the primary key is named `primary`). Compare column names, nullability, index columns, uniqueness, and index names; type names and default expressions are in each database's own words.",
+  "migration": "2026_12_10_000000_create_cabinet_tables",
+  "schema_version": 2,
+  "tables": {
+    "cabinet_meta": {
+      "columns": [
+        {
+          "name": "key",
+          "type": "string",
+          "length": 64,
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "primary",
+          "columns": [
+            "key"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    "cabinet_folders": {
+      "columns": [
+        {
+          "name": "path",
+          "type": "string",
+          "length": 512,
+          "nullable": false
+        },
+        {
+          "name": "parent",
+          "type": "string",
+          "length": 512,
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "length": 255,
+          "nullable": false
+        },
+        {
+          "name": "rules",
+          "type": "json",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "big_integer",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "big_integer",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "primary",
+          "columns": [
+            "path"
+          ],
+          "unique": true,
+          "primary": true
+        },
+        {
+          "name": "cabinet_folders_parent_index",
+          "columns": [
+            "parent"
+          ],
+          "unique": false,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    "cabinet_entries": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "string",
+          "length": 26,
+          "nullable": false
+        },
+        {
+          "name": "folder",
+          "type": "string",
+          "length": 512,
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "length": 255,
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "length": 16,
+          "nullable": false
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "length": 32,
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "big_integer",
+          "nullable": false,
+          "default": 0
+        },
+        {
+          "name": "disk",
+          "type": "string",
+          "length": 64,
+          "nullable": true
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "length": 1024,
+          "nullable": true
+        },
+        {
+          "name": "mime",
+          "type": "string",
+          "length": 255,
+          "nullable": true
+        },
+        {
+          "name": "size",
+          "type": "big_integer",
+          "nullable": true
+        },
+        {
+          "name": "checksum",
+          "type": "string",
+          "length": 64,
+          "nullable": true
+        },
+        {
+          "name": "variants",
+          "type": "json",
+          "nullable": true
+        },
+        {
+          "name": "external_id",
+          "type": "string",
+          "length": 512,
+          "nullable": true
+        },
+        {
+          "name": "connection_id",
+          "type": "string",
+          "length": 26,
+          "nullable": true
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "length": 255,
+          "nullable": true
+        },
+        {
+          "name": "sync_state",
+          "type": "string",
+          "length": 16,
+          "nullable": true
+        },
+        {
+          "name": "synced_at",
+          "type": "big_integer",
+          "nullable": true
+        },
+        {
+          "name": "policy",
+          "type": "json",
+          "nullable": true
+        },
+        {
+          "name": "record_type",
+          "type": "string",
+          "length": 64,
+          "nullable": true
+        },
+        {
+          "name": "record_key",
+          "type": "string",
+          "length": 191,
+          "nullable": true
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "big_integer",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "big_integer",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "primary",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        },
+        {
+          "name": "cabinet_entries_checksum_index",
+          "columns": [
+            "checksum"
+          ],
+          "unique": false,
+          "primary": false
+        },
+        {
+          "name": "cabinet_entries_folder_position_index",
+          "columns": [
+            "folder",
+            "position"
+          ],
+          "unique": false,
+          "primary": false
+        },
+        {
+          "name": "cabinet_entries_source_external_id_index",
+          "columns": [
+            "source",
+            "external_id"
+          ],
+          "unique": false,
+          "primary": false
+        },
+        {
+          "name": "cabinet_entries_connection_id_external_id_unique",
+          "columns": [
+            "connection_id",
+            "external_id"
+          ],
+          "unique": true,
+          "primary": false
+        },
+        {
+          "name": "cabinet_entries_record_type_record_key_index",
+          "columns": [
+            "record_type",
+            "record_key"
+          ],
+          "unique": false,
+          "primary": false
+        },
+        {
+          "name": "cabinet_entries_sync_state_index",
+          "columns": [
+            "sync_state"
+          ],
+          "unique": false,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    "cabinet_references": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "string",
+          "length": 26,
+          "nullable": false
+        },
+        {
+          "name": "entry_id",
+          "type": "string",
+          "length": 26,
+          "nullable": false
+        },
+        {
+          "name": "model_type",
+          "type": "string",
+          "length": 64,
+          "nullable": false
+        },
+        {
+          "name": "model_key",
+          "type": "string",
+          "length": 191,
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "type": "string",
+          "length": 64,
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "big_integer",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "big_integer",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "primary",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        },
+        {
+          "name": "cabinet_references_entry_id_index",
+          "columns": [
+            "entry_id"
+          ],
+          "unique": false,
+          "primary": false
+        },
+        {
+          "name": "cabinet_references_model_type_model_key_role_entry_id_unique",
+          "columns": [
+            "model_type",
+            "model_key",
+            "role",
+            "entry_id"
+          ],
+          "unique": true,
+          "primary": false
+        },
+        {
+          "name": "cabinet_references_model_type_model_key_role_position_index",
+          "columns": [
+            "model_type",
+            "model_key",
+            "role",
+            "position"
+          ],
+          "unique": false,
+          "primary": false
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "entry_id"
+          ],
+          "table": "cabinet_entries",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_delete": "cascade"
+        }
+      ]
+    },
+    "cabinet_connections": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "string",
+          "length": 26,
+          "nullable": false
+        },
+        {
+          "name": "connector",
+          "type": "string",
+          "length": 32,
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "length": 255,
+          "nullable": false
+        },
+        {
+          "name": "mount",
+          "type": "string",
+          "length": 512,
+          "nullable": false
+        },
+        {
+          "name": "owner_type",
+          "type": "string",
+          "length": 64,
+          "nullable": true
+        },
+        {
+          "name": "owner_key",
+          "type": "string",
+          "length": 191,
+          "nullable": true
+        },
+        {
+          "name": "config",
+          "type": "json",
+          "nullable": false
+        },
+        {
+          "name": "credentials",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "rules",
+          "type": "json",
+          "nullable": true
+        },
+        {
+          "name": "policy",
+          "type": "json",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "length": 16,
+          "nullable": false
+        },
+        {
+          "name": "error",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "cursor",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "synced_at",
+          "type": "big_integer",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "big_integer",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "big_integer",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "primary",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        },
+        {
+          "name": "cabinet_connections_mount_unique",
+          "columns": [
+            "mount"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    }
+  },
+  "drivers": {
+    "sqlite": {
+      "cabinet_meta": {
+        "columns": [
+          {
+            "name": "key",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "value",
+            "type": "TEXT",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "primary",
+            "columns": [
+              "key"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": []
+      },
+      "cabinet_folders": {
+        "columns": [
+          {
+            "name": "path",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "parent",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "rules",
+            "type": "TEXT",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "cabinet_folders_parent_index",
+            "columns": [
+              "parent"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "primary",
+            "columns": [
+              "path"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": []
+      },
+      "cabinet_entries": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "folder",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "source",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "position",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "disk",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "path",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "mime",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "size",
+            "type": "INTEGER",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "checksum",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "variants",
+            "type": "TEXT",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "external_id",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "connection_id",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "version",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "sync_state",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "synced_at",
+            "type": "INTEGER",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "policy",
+            "type": "TEXT",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "record_type",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "record_key",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "metadata",
+            "type": "TEXT",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "cabinet_entries_checksum_index",
+            "columns": [
+              "checksum"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_connection_id_external_id_unique",
+            "columns": [
+              "connection_id",
+              "external_id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_folder_position_index",
+            "columns": [
+              "folder",
+              "position"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_record_type_record_key_index",
+            "columns": [
+              "record_type",
+              "record_key"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_source_external_id_index",
+            "columns": [
+              "source",
+              "external_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_sync_state_index",
+            "columns": [
+              "sync_state"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "primary",
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": []
+      },
+      "cabinet_references": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "model_type",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "model_key",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "role",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "position",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "cabinet_references_entry_id_index",
+            "columns": [
+              "entry_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_references_model_type_model_key_role_entry_id_unique",
+            "columns": [
+              "model_type",
+              "model_key",
+              "role",
+              "entry_id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "name": "cabinet_references_model_type_model_key_role_position_index",
+            "columns": [
+              "model_type",
+              "model_key",
+              "role",
+              "position"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "primary",
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "table": "cabinet_entries",
+            "foreign_columns": [
+              "id"
+            ],
+            "on_delete": "cascade"
+          }
+        ]
+      },
+      "cabinet_connections": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "connector",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "mount",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "owner_type",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "owner_key",
+            "type": "varchar",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "config",
+            "type": "TEXT",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "credentials",
+            "type": "TEXT",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "rules",
+            "type": "TEXT",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "policy",
+            "type": "TEXT",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "state",
+            "type": "varchar",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "error",
+            "type": "TEXT",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "cursor",
+            "type": "TEXT",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "synced_at",
+            "type": "INTEGER",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "cabinet_connections_mount_unique",
+            "columns": [
+              "mount"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "name": "primary",
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": []
+      }
+    },
+    "postgres": {
+      "cabinet_meta": {
+        "columns": [
+          {
+            "name": "key",
+            "type": "character varying(64)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "value",
+            "type": "text",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "primary",
+            "columns": [
+              "key"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": []
+      },
+      "cabinet_folders": {
+        "columns": [
+          {
+            "name": "path",
+            "type": "character varying(512)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "parent",
+            "type": "character varying(512)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "character varying(255)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "rules",
+            "type": "json",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "bigint",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "bigint",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "cabinet_folders_parent_index",
+            "columns": [
+              "parent"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "primary",
+            "columns": [
+              "path"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": []
+      },
+      "cabinet_entries": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "character varying(26)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "folder",
+            "type": "character varying(512)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "character varying(255)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "kind",
+            "type": "character varying(16)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "source",
+            "type": "character varying(32)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "position",
+            "type": "bigint",
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "disk",
+            "type": "character varying(64)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "path",
+            "type": "character varying(1024)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "mime",
+            "type": "character varying(255)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "size",
+            "type": "bigint",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "checksum",
+            "type": "character varying(64)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "variants",
+            "type": "json",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "external_id",
+            "type": "character varying(512)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "connection_id",
+            "type": "character varying(26)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "version",
+            "type": "character varying(255)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "sync_state",
+            "type": "character varying(16)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "synced_at",
+            "type": "bigint",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "policy",
+            "type": "json",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "record_type",
+            "type": "character varying(64)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "record_key",
+            "type": "character varying(191)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "metadata",
+            "type": "json",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "bigint",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "bigint",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "cabinet_entries_checksum_index",
+            "columns": [
+              "checksum"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_connection_id_external_id_unique",
+            "columns": [
+              "connection_id",
+              "external_id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_folder_position_index",
+            "columns": [
+              "folder",
+              "position"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_record_type_record_key_index",
+            "columns": [
+              "record_type",
+              "record_key"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_source_external_id_index",
+            "columns": [
+              "source",
+              "external_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_entries_sync_state_index",
+            "columns": [
+              "sync_state"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "primary",
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": []
+      },
+      "cabinet_references": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "character varying(26)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "entry_id",
+            "type": "character varying(26)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "model_type",
+            "type": "character varying(64)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "model_key",
+            "type": "character varying(191)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "role",
+            "type": "character varying(64)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "position",
+            "type": "integer",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "bigint",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "bigint",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "cabinet_references_entry_id_index",
+            "columns": [
+              "entry_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "cabinet_references_model_type_model_key_role_entry_id_unique",
+            "columns": [
+              "model_type",
+              "model_key",
+              "role",
+              "entry_id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "name": "cabinet_references_model_type_model_key_role_position_index",
+            "columns": [
+              "model_type",
+              "model_key",
+              "role",
+              "position"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "name": "primary",
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "entry_id"
+            ],
+            "table": "cabinet_entries",
+            "foreign_columns": [
+              "id"
+            ],
+            "on_delete": "cascade"
+          }
+        ]
+      },
+      "cabinet_connections": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "character varying(26)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "connector",
+            "type": "character varying(32)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "name",
+            "type": "character varying(255)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "mount",
+            "type": "character varying(512)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "owner_type",
+            "type": "character varying(64)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "owner_key",
+            "type": "character varying(191)",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "config",
+            "type": "json",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "credentials",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "rules",
+            "type": "json",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "policy",
+            "type": "json",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "state",
+            "type": "character varying(16)",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "error",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "cursor",
+            "type": "text",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "synced_at",
+            "type": "bigint",
+            "nullable": true,
+            "default": null
+          },
+          {
+            "name": "created_at",
+            "type": "bigint",
+            "nullable": false,
+            "default": null
+          },
+          {
+            "name": "updated_at",
+            "type": "bigint",
+            "nullable": false,
+            "default": null
+          }
+        ],
+        "indexes": [
+          {
+            "name": "cabinet_connections_mount_unique",
+            "columns": [
+              "mount"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "name": "primary",
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": []
+      }
+    }
+  }
+}

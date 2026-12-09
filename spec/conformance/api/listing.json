@@ -1,0 +1,567 @@
+{
+  "name": "listing",
+  "app": {
+    "model": "contact",
+    "authorizer": "allow-all"
+  },
+  "steps": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/entries",
+        "multipart": {
+          "fields": {
+            "folder": "contacts/1/photos"
+          },
+          "file": {
+            "name": "photo.png",
+            "content_hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+          }
+        }
+      },
+      "status": 201,
+      "json": {
+        "entry": {
+          "id": "<id>",
+          "name": "photo.png",
+          "folder": "<any>",
+          "kind": "<any>",
+          "source": "<any>",
+          "size": "<any>",
+          "mime": "<any>",
+          "url": "<any>",
+          "download_url": "<any>",
+          "variants": "<any>",
+          "preview": "<any>",
+          "info": "<any>",
+          "position": "<any>",
+          "created_at": "<any>",
+          "sync": "<any>",
+          "extra": "<any>"
+        },
+        "replaced": []
+      },
+      "capture": {
+        "photo": "entry.id"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "contacts/1/photos"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "contacts/1/photos",
+          "name": "photos",
+          "label": "Photos",
+          "kind": "fixed",
+          "editable": false
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          },
+          {
+            "path": "contacts",
+            "label": "Contacts"
+          },
+          {
+            "path": "contacts/1",
+            "label": "Acme Corp"
+          },
+          {
+            "path": "contacts/1/photos",
+            "label": "Photos"
+          }
+        ],
+        "folders": [],
+        "entries": [
+          {
+            "id": "{{photo}}",
+            "name": "photo.png",
+            "folder": "<any>",
+            "kind": "<any>",
+            "source": "<any>",
+            "size": "<any>",
+            "mime": "<any>",
+            "url": "<any>",
+            "download_url": "<any>",
+            "variants": "<any>",
+            "preview": "<any>",
+            "info": "<any>",
+            "position": "<any>",
+            "created_at": "<any>",
+            "sync": "<any>",
+            "extra": "<any>"
+          }
+        ],
+        "remote": [],
+        "cursor": null,
+        "actions": [
+          {
+            "name": "download",
+            "label": "Download",
+            "icon": "download",
+            "kinds": [],
+            "sources": [
+              "disk"
+            ],
+            "many": false,
+            "confirm": null,
+            "danger": false,
+            "input": []
+          },
+          {
+            "name": "rename",
+            "label": "Rename",
+            "icon": "rename",
+            "kinds": [],
+            "sources": [],
+            "many": false,
+            "confirm": null,
+            "danger": false,
+            "input": [
+              {
+                "name": "name",
+                "label": "Name",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "name": "move",
+            "label": "Move",
+            "icon": "move",
+            "kinds": [],
+            "sources": [],
+            "many": true,
+            "confirm": null,
+            "danger": false,
+            "input": [
+              {
+                "name": "folder",
+                "label": "Folder",
+                "type": "folder"
+              }
+            ]
+          },
+          {
+            "name": "duplicate",
+            "label": "Duplicate",
+            "icon": "duplicate",
+            "kinds": [],
+            "sources": [],
+            "many": true,
+            "confirm": null,
+            "danger": false,
+            "input": [
+              {
+                "name": "folder",
+                "label": "Folder",
+                "type": "folder"
+              }
+            ]
+          },
+          {
+            "name": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "kinds": [],
+            "sources": [],
+            "many": true,
+            "confirm": "Delete the selected entries?",
+            "danger": true,
+            "input": []
+          },
+          {
+            "name": "refresh",
+            "label": "Refresh",
+            "icon": "refresh",
+            "kinds": [],
+            "sources": [
+              "record",
+              "link",
+              "youtube",
+              "vimeo",
+              "graph",
+              "google",
+              "dropbox",
+              "test"
+            ],
+            "many": true,
+            "confirm": null,
+            "danger": false,
+            "input": []
+          },
+          {
+            "name": "copy-to-cabinet",
+            "label": "Copy to cabinet",
+            "icon": "copy",
+            "kinds": [],
+            "sources": [
+              "graph",
+              "google",
+              "dropbox",
+              "test"
+            ],
+            "many": true,
+            "confirm": null,
+            "danger": false,
+            "input": [
+              {
+                "name": "folder",
+                "label": "Folder",
+                "type": "folder"
+              }
+            ]
+          },
+          {
+            "name": "detach",
+            "label": "Detach",
+            "icon": "detach",
+            "kinds": [],
+            "sources": [
+              "graph",
+              "google",
+              "dropbox",
+              "test"
+            ],
+            "many": true,
+            "confirm": "Turn these remote files into local files?",
+            "danger": false,
+            "input": []
+          },
+          {
+            "name": "shout",
+            "label": "Shout",
+            "icon": "megaphone",
+            "kinds": [],
+            "sources": [],
+            "many": true,
+            "confirm": null,
+            "danger": false,
+            "input": [
+              {
+                "name": "note",
+                "label": "Note",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "name": "forbidden",
+            "label": "Forbidden",
+            "icon": null,
+            "kinds": [],
+            "sources": [],
+            "many": false,
+            "confirm": null,
+            "danger": false,
+            "input": []
+          }
+        ],
+        "rules": {
+          "accepts": [
+            "image"
+          ],
+          "sources": [],
+          "max_bytes": null,
+          "single": true,
+          "variants": []
+        }
+      },
+      "subsequence": [
+        "$.actions[5].sources",
+        "$.actions[6].sources",
+        "$.actions[7].sources"
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "contacts/1/documents"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "contacts/1/documents",
+          "name": "documents",
+          "label": "Documents",
+          "kind": "fixed",
+          "editable": false
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          },
+          {
+            "path": "contacts",
+            "label": "Contacts"
+          },
+          {
+            "path": "contacts/1",
+            "label": "Acme Corp"
+          },
+          {
+            "path": "contacts/1/documents",
+            "label": "Documents"
+          }
+        ],
+        "folders": [],
+        "entries": [],
+        "remote": [],
+        "cursor": null,
+        "actions": "<any>",
+        "rules": {
+          "accepts": [
+            "document",
+            "pdf",
+            "text"
+          ],
+          "sources": [],
+          "max_bytes": null,
+          "single": false,
+          "variants": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/cabinet/connections",
+        "body": {
+          "connector": "test",
+          "name": "Marketing",
+          "mount": "connections/marketing",
+          "config": {},
+          "credentials": {}
+        }
+      },
+      "status": 201,
+      "json": {
+        "id": "<id>",
+        "connector": "test",
+        "name": "Marketing",
+        "mount": "connections/marketing",
+        "state": "active",
+        "error": null,
+        "synced_at": null,
+        "policy": {
+          "on_change": "update",
+          "on_delete": "keep"
+        },
+        "rules": null,
+        "capabilities": [
+          "thumbnails"
+        ]
+      },
+      "capture": {
+        "connection": "id"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "connections"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "connections",
+          "name": "connections",
+          "label": "connections",
+          "kind": "dynamic",
+          "editable": true
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          },
+          {
+            "path": "connections",
+            "label": "connections"
+          }
+        ],
+        "folders": [
+          {
+            "path": "connections/marketing",
+            "name": "marketing",
+            "label": "Marketing",
+            "kind": "mount",
+            "editable": false
+          }
+        ],
+        "entries": [],
+        "remote": [],
+        "cursor": null,
+        "actions": "<any>",
+        "rules": "<any>"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "connections/marketing"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "connections/marketing",
+          "name": "marketing",
+          "label": "Marketing",
+          "kind": "mount",
+          "editable": false
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          },
+          {
+            "path": "connections",
+            "label": "connections"
+          },
+          {
+            "path": "connections/marketing",
+            "label": "Marketing"
+          }
+        ],
+        "folders": [
+          {
+            "path": "connections/marketing/Campaigns",
+            "name": "Campaigns",
+            "label": "Campaigns",
+            "kind": "mount",
+            "editable": false
+          }
+        ],
+        "entries": [],
+        "remote": [
+          {
+            "id": "f1",
+            "parent": null,
+            "name": "front.png",
+            "folder": false,
+            "kind": "image",
+            "mime": "image/png",
+            "size": 69,
+            "version": "v1",
+            "modified": "2026-12-10T09:00:00Z",
+            "web_url": "https://test.example/f1",
+            "connection": "{{connection}}",
+            "thumbnail_url": "/cabinet/connections/{{connection}}/thumbnails/f1",
+            "entry_id": null
+          },
+          {
+            "id": "f2",
+            "parent": null,
+            "name": "brief.pdf",
+            "folder": false,
+            "kind": "pdf",
+            "mime": "application/pdf",
+            "size": 50,
+            "version": "v1",
+            "modified": "2026-12-10T09:00:00Z",
+            "web_url": "https://test.example/f2",
+            "connection": "{{connection}}",
+            "thumbnail_url": "/cabinet/connections/{{connection}}/thumbnails/f2",
+            "entry_id": null
+          }
+        ],
+        "cursor": null,
+        "actions": "<any>",
+        "rules": {
+          "accepts": [],
+          "sources": [],
+          "max_bytes": null,
+          "single": false,
+          "variants": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/folders",
+        "query": {
+          "path": "connections/marketing/Campaigns"
+        }
+      },
+      "status": 200,
+      "json": {
+        "folder": {
+          "path": "connections/marketing/Campaigns",
+          "name": "Campaigns",
+          "label": "Campaigns",
+          "kind": "mount",
+          "editable": false
+        },
+        "breadcrumbs": [
+          {
+            "path": "",
+            "label": "Files"
+          },
+          {
+            "path": "connections",
+            "label": "connections"
+          },
+          {
+            "path": "connections/marketing",
+            "label": "Marketing"
+          },
+          {
+            "path": "connections/marketing/Campaigns",
+            "label": "Campaigns"
+          }
+        ],
+        "folders": [],
+        "entries": [],
+        "remote": [
+          {
+            "id": "f3",
+            "parent": "d1",
+            "name": "logo.png",
+            "folder": false,
+            "kind": "image",
+            "mime": "image/png",
+            "size": 69,
+            "version": "v1",
+            "modified": "2026-12-10T09:00:00Z",
+            "web_url": "https://test.example/f3",
+            "connection": "{{connection}}",
+            "thumbnail_url": "/cabinet/connections/{{connection}}/thumbnails/f3",
+            "entry_id": null
+          }
+        ],
+        "cursor": null,
+        "actions": "<any>",
+        "rules": "<any>"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/cabinet/connections/{{connection}}/thumbnails/f1"
+      },
+      "status": 200,
+      "body": "thumbnail of front.png"
+    }
+  ]
+}

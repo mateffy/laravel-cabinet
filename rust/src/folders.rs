@@ -11,7 +11,7 @@ use crate::{FolderPath, Kind, Variants};
 /// The fixed folders of a model, or of a part of the app: a fieldless enum.
 ///
 /// Fixed folders always exist, even when empty, and users can't rename or delete them. Users may
-/// add dynamic folders inside them, which take the fixed folder's rules.
+/// add user folders inside them, which take the fixed folder's rules.
 ///
 /// ```ignore
 /// #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, cabinet::Folders)]
@@ -22,6 +22,8 @@ use crate::{FolderPath, Kind, Variants};
 ///     Documents,
 ///     #[folder("avatar", accepts = [Image], single)]
 ///     Avatar,
+///     #[folder("contracts", disk = "private", validate = crate::rules::signed_pdf)]
+///     Contracts,
 /// }
 /// ```
 pub trait Folders: Copy + Eq + Hash + Debug + Send + Sync + 'static {
@@ -36,6 +38,47 @@ pub trait Folders: Copy + Eq + Hash + Debug + Send + Sync + 'static {
 
     /// What the folder accepts, and which variants its images get.
     fn rules(self) -> Rules;
+
+    /// The disk for new files in this folder and in the user folders inside it. `None` means
+    /// `CABINET_DISK`.
+    fn disk(self) -> Option<&'static str> {
+        None
+    }
+
+    /// A check of your own, after the rules, for this folder and the user folders inside it.
+    fn validate(self) -> Option<Validator> {
+        None
+    }
+}
+
+/// A check of your own for a folder: `Err` with a message refuses the entry with a 422.
+///
+/// ```ignore
+/// fn signed_pdf(candidate: &cabinet::Candidate<'_>) -> Result<(), String> {
+///     if candidate.name.ends_with(".signed.pdf") {
+///         Ok(())
+///     } else {
+///         Err("this folder accepts signed PDFs only".to_owned())
+///     }
+/// }
+/// ```
+pub type Validator = fn(&Candidate<'_>) -> Result<(), String>;
+
+/// An entry that is about to go into a folder, for a [`Validator`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Candidate<'a> {
+    /// The folder it goes into.
+    pub folder: &'a FolderPath,
+    /// Its name.
+    pub name: &'a str,
+    /// Its kind.
+    pub kind: Kind,
+    /// Its source, such as `disk` or `youtube`.
+    pub source: &'a str,
+    /// Its size in bytes, for a file.
+    pub size: Option<u64>,
+    /// Its MIME type, for a file.
+    pub mime: Option<&'a str>,
 }
 
 /// A model, or a part of the app, without fixed folders.
@@ -62,6 +105,7 @@ impl Folders for NoFolders {
 
 /// What a folder accepts, and which variants its images get. The empty rules accept anything.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
 pub struct Rules {
     /// The kinds it accepts. Empty means any kind.
@@ -106,7 +150,7 @@ impl Rules {
     /// Accepts files of up to `megabytes`.
     #[must_use]
     pub fn max_megabytes(mut self, megabytes: u64) -> Self {
-        self.max_bytes = Some(megabytes * 1024 * 1024);
+        self.max_bytes = Some(megabytes * MEGABYTE);
         self
     }
 
@@ -124,7 +168,8 @@ impl Rules {
         self
     }
 
-    /// Whether these rules accept an entry of `kind` from `source`, of `size` bytes if it's a file.
+    /// Whether these rules accept an entry of `kind` from `source`, of `size` bytes if it's a
+    /// file. The checks run in the order of the specification: kind, source, size.
     pub fn allows(&self, kind: Kind, source: &str, size: Option<u64>) -> Result<(), String> {
         if !self.accepts.is_empty() && !self.accepts.contains(&kind) {
             let accepted: Vec<&str> = self.accepts.iter().map(|kind| kind.as_str()).collect();
@@ -140,15 +185,15 @@ impl Rules {
             && size > max
         {
             return Err(format!(
-                "this folder accepts files of up to {}, and this file has {}",
-                human_size(max),
-                human_size(size)
+                "this folder accepts files of up to {} MB, and this file has {} MB",
+                megabytes(max),
+                megabytes(size)
             ));
         }
         Ok(())
     }
 
-    /// The rules that both allow: a dynamic folder may narrow its fixed folder's rules, but not
+    /// The rules that both allow: a user folder may narrow its fixed folder's rules, but not
     /// widen them.
     #[must_use]
     pub fn narrow(&self, inner: &Self) -> Self {
@@ -165,6 +210,8 @@ impl Rules {
     }
 }
 
+const MEGABYTE: u64 = 1024 * 1024;
+
 /// The items both lists allow, where an empty list allows everything. Lists without a common item
 /// keep the outer list: an empty result would read as "anything".
 fn intersect<T: Clone + PartialEq>(outer: &[T], inner: &[T]) -> Vec<T> {
@@ -178,19 +225,11 @@ fn intersect<T: Clone + PartialEq>(outer: &[T], inner: &[T]) -> Vec<T> {
     }
 }
 
-pub(crate) fn human_size(bytes: u64) -> String {
-    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
-    if bytes < 1024 {
-        return format!("{bytes} B");
-    }
-    #[expect(clippy::cast_precision_loss, reason = "a size for people to read")]
-    let mut value = bytes as f64 / 1024.0;
-    let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
-    }
-    format!("{value:.1} {}", UNITS[unit])
+/// Bytes in megabytes with one decimal place, rounded half up. Integer arithmetic, so the PHP
+/// package gives the same text.
+pub(crate) fn megabytes(bytes: u64) -> String {
+    let tenths = (u128::from(bytes) * 10 + u128::from(MEGABYTE / 2)) / u128::from(MEGABYTE);
+    format!("{}.{}", tenths / 10, tenths % 10)
 }
 
 /// A model with a folder of its own, at `BASE/{key}`. Its fixed folders are inside it.
@@ -282,6 +321,8 @@ impl FolderSet {
                     segment: folder.segment(),
                     label: folder.label(),
                     rules: folder.rules(),
+                    disk: folder.disk(),
+                    validate: folder.validate(),
                 })
                 .collect(),
         }
@@ -293,6 +334,8 @@ pub(crate) struct FixedFolder {
     pub(crate) segment: &'static str,
     pub(crate) label: &'static str,
     pub(crate) rules: Rules,
+    pub(crate) disk: Option<&'static str>,
+    pub(crate) validate: Option<Validator>,
 }
 
 #[cfg(test)]
@@ -320,9 +363,10 @@ mod tests {
     }
 
     #[test]
-    fn sizes_read_well() {
-        assert_eq!(human_size(512), "512 B");
-        assert_eq!(human_size(1536), "1.5 KB");
-        assert_eq!(human_size(5 * 1024 * 1024), "5.0 MB");
+    fn megabytes_round_half_up() {
+        assert_eq!(megabytes(0), "0.0");
+        assert_eq!(megabytes(262_144), "0.3");
+        assert_eq!(megabytes(5 * 1024 * 1024), "5.0");
+        assert_eq!(megabytes(1_572_864), "1.5");
     }
 }

@@ -1,0 +1,243 @@
+{
+  "description": "Sources (specification section 8). The registered sources are disk, youtube, vimeo, and link with the scheme `spotify` (kind audio, and an embed of the last part of the URI). A URL goes to the first source that recognizes it, with link last; `source: null` is a refusal, with its message. `ids`: IDs given directly. `previews`: how the browser shows an item. `link_titles`: the name and URL of a link that nobody named; links never fetch the URI.",
+  "link_schemes": [
+    {
+      "name": "spotify",
+      "kind": "audio",
+      "embed": "https://open.spotify.com/embed/track/{last part of the URI}"
+    }
+  ],
+  "cases": [
+    {
+      "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10",
+      "source": "youtube",
+      "id": "dQw4w9WgXcQ",
+      "kind": "video"
+    },
+    {
+      "url": "https://youtu.be/dQw4w9WgXcQ",
+      "source": "youtube",
+      "id": "dQw4w9WgXcQ",
+      "kind": "video"
+    },
+    {
+      "url": "https://m.youtube.com/shorts/dQw4w9WgXcQ",
+      "source": "youtube",
+      "id": "dQw4w9WgXcQ",
+      "kind": "video"
+    },
+    {
+      "url": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+      "source": "youtube",
+      "id": "dQw4w9WgXcQ",
+      "kind": "video"
+    },
+    {
+      "url": "https://www.youtube.com/live/dQw4w9WgXcQ",
+      "source": "youtube",
+      "id": "dQw4w9WgXcQ",
+      "kind": "video"
+    },
+    {
+      "url": "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
+      "source": "youtube",
+      "id": "dQw4w9WgXcQ",
+      "kind": "video"
+    },
+    {
+      "url": "https://youtu.be/short",
+      "source": "link",
+      "id": "https://youtu.be/short",
+      "kind": "link"
+    },
+    {
+      "url": "https://example.com/watch?v=dQw4w9WgXcQ",
+      "source": "link",
+      "id": "https://example.com/watch?v=dQw4w9WgXcQ",
+      "kind": "link"
+    },
+    {
+      "url": "javascript://youtu.be/dQw4w9WgXcQ",
+      "source": null,
+      "error": "no source recognizes `javascript://youtu.be/dQw4w9WgXcQ`"
+    },
+    {
+      "url": "https://vimeo.com/76979871",
+      "source": "vimeo",
+      "id": "76979871",
+      "kind": "video"
+    },
+    {
+      "url": "https://player.vimeo.com/video/76979871",
+      "source": "vimeo",
+      "id": "76979871",
+      "kind": "video"
+    },
+    {
+      "url": "https://vimeo.com/channels/staff",
+      "source": "link",
+      "id": "https://vimeo.com/channels/staff",
+      "kind": "link"
+    },
+    {
+      "url": " https://example.com/a ",
+      "source": "link",
+      "id": "https://example.com/a",
+      "kind": "link"
+    },
+    {
+      "url": "http://example.com",
+      "source": "link",
+      "id": "http://example.com",
+      "kind": "link"
+    },
+    {
+      "url": "https://exa mple.com",
+      "source": null,
+      "error": "no source recognizes `https://exa mple.com`"
+    },
+    {
+      "url": "ftp://example.com/file",
+      "source": null,
+      "error": "no source recognizes `ftp://example.com/file`"
+    },
+    {
+      "url": "spotify:track:4uLU6hMCjMI75M1A2tKUQC",
+      "source": "link",
+      "id": "spotify:track:4uLU6hMCjMI75M1A2tKUQC",
+      "kind": "audio"
+    },
+    {
+      "url": "spotify://track/4uLU6hMCjMI75M1A2tKUQC",
+      "source": "link",
+      "id": "spotify://track/4uLU6hMCjMI75M1A2tKUQC",
+      "kind": "audio"
+    },
+    {
+      "url": "spotify:",
+      "source": null,
+      "error": "no source recognizes `spotify:`"
+    },
+    {
+      "url": "javascript:alert(1)",
+      "source": null,
+      "error": "no source recognizes `javascript:alert(1)`"
+    },
+    {
+      "url": "figma://file/1",
+      "source": null,
+      "error": "no source recognizes `figma://file/1`"
+    },
+    {
+      "url": "mailto:someone@example.com",
+      "source": null,
+      "error": "no source recognizes `mailto:someone@example.com`"
+    }
+  ],
+  "ids": [
+    {
+      "source": "youtube",
+      "id": "dQw4w9WgXcQ",
+      "valid": true
+    },
+    {
+      "source": "youtube",
+      "id": "nope",
+      "valid": false
+    },
+    {
+      "source": "youtube",
+      "id": "dQw4w9WgXc!",
+      "valid": false
+    },
+    {
+      "source": "vimeo",
+      "id": "76979871",
+      "valid": true
+    },
+    {
+      "source": "vimeo",
+      "id": "7697987a",
+      "valid": false
+    },
+    {
+      "source": "disk",
+      "id": "anything",
+      "valid": false
+    },
+    {
+      "source": "link",
+      "id": "https://example.com",
+      "valid": true
+    },
+    {
+      "source": "link",
+      "id": "spotify:track:1",
+      "valid": true
+    },
+    {
+      "source": "link",
+      "id": "javascript:alert(1)",
+      "valid": false
+    }
+  ],
+  "previews": [
+    {
+      "source": "youtube",
+      "id": "dQw4w9WgXcQ",
+      "preview": {
+        "type": "embed",
+        "url": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+        "aspect": 1.7777777777777777
+      }
+    },
+    {
+      "source": "vimeo",
+      "id": "76979871",
+      "preview": {
+        "type": "embed",
+        "url": "https://player.vimeo.com/video/76979871",
+        "aspect": 1.7777777777777777
+      }
+    },
+    {
+      "source": "link",
+      "id": "https://example.com/docs",
+      "preview": {
+        "type": "link",
+        "url": "https://example.com/docs"
+      }
+    },
+    {
+      "source": "link",
+      "id": "spotify:track:4uLU6hMCjMI75M1A2tKUQC",
+      "preview": {
+        "type": "embed",
+        "url": "https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC",
+        "aspect": null
+      }
+    }
+  ],
+  "link_titles": [
+    {
+      "uri": "https://www.example.com/docs/",
+      "title": "example.com/docs",
+      "url": "https://www.example.com/docs/"
+    },
+    {
+      "uri": "https://example.com",
+      "title": "example.com",
+      "url": "https://example.com"
+    },
+    {
+      "uri": "spotify:track:abc",
+      "title": "abc",
+      "url": "spotify:track:abc"
+    },
+    {
+      "uri": "spotify://track/abc",
+      "title": "abc",
+      "url": "spotify://track/abc"
+    }
+  ]
+}

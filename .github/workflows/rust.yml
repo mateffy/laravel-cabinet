@@ -77,6 +77,11 @@ jobs:
         run: |
           [ -n "$CABINET_TEST_DATABASE" ] || unset CABINET_TEST_DATABASE
           cargo test --workspace --no-default-features --features "$FEATURES" -- --test-threads=4
+      - name: Test with the file-system connectors (sqlite)
+        if: matrix.driver == 'sqlite'
+        run: |
+          unset CABINET_TEST_DATABASE
+          cargo test --workspace --no-default-features --features sqlite,native,filesystem -- --test-threads=4
 
   react:
     runs-on: ubuntu-latest

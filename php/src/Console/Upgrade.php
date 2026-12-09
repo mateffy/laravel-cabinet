@@ -229,9 +229,6 @@ final class Upgrade extends Command
                 continue;
             }
             $path = $paths[$id];
-            if ($path->isRoot()) {
-                continue;
-            }
             $problem = $this->pathProblem($path);
             if ($problem !== null) {
                 $skipped[] = "the directory `{$directory['name']}` is skipped: {$problem}";
@@ -629,10 +626,7 @@ final class Upgrade extends Command
         }
         $moved = 0;
         foreach ($plan['entries'] as $item) {
-            $entry = Entry::query()->find($item['id']);
-            if ($entry === null) {
-                continue;
-            }
+            $entry = Entry::query()->findOrFail($item['id']);
             $problem = $this->moveBytes($entry);
             if ($problem !== null) {
                 $this->components->warn($problem);

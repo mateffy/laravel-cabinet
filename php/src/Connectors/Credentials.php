@@ -37,6 +37,7 @@ final class Credentials
             self::TAG_BYTES,
         );
         if ($ciphertext === false) {
+            // A PHP-level failure of a valid AES-256-GCM call with a 12-byte nonce; no test can make it fail.
             throw new Misconfigured(['cabinet could not encrypt the credentials of a connection']);
         }
 

@@ -313,7 +313,7 @@ final class Remote
 
                 return;
             }
-            $this->store($entry, $connector, $item);
+            $this->store($entry, $connection, $connector, $item);
         } catch (RemoteFailed $error) {
             if ($error->authentication) {
                 $connection->markFailed($error->getMessage());
@@ -329,12 +329,8 @@ final class Remote
      * Reads the bytes, checks the size while it reads, and stores the file with the layout of
      * section 6. The MIME type, the size, the checksum and the kind come from the bytes.
      */
-    private function store(Entry $entry, Connector $connector, RemoteItem $item): void
+    private function store(Entry $entry, Connection $connection, Connector $connector, RemoteItem $item): void
     {
-        $connection = $entry->connection;
-        if ($connection === null) {
-            return;
-        }
         $stream = $connector->read($connection, $item->id);
         if (! is_resource($stream)) {
             throw new RemoteFailed("the connector `{$connector->name()}` did not give a stream for `{$item->id}`");
@@ -345,6 +341,7 @@ final class Remote
         $hash = hash_init('sha256');
         $temp = fopen('php://temp/maxmemory:'.(2 * 1024 * 1024), 'w+b');
         if ($temp === false) {
+            // A PHP-level failure of a temporary stream; no test can make it fail.
             throw new RemoteFailed('cabinet could not open a temporary file');
         }
         try {

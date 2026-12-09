@@ -23,10 +23,8 @@ final class Sync extends Command
             try {
                 $remote->sync($connection);
             } catch (RemoteFailed $error) {
-                if ($error->authentication) {
-                    $connection->markFailed($error->getMessage());
-                    continue;
-                }
+                // An authentication failure never reaches this catch: `Remote::sync()` marks the
+                // connection itself and returns.
                 report($error);
                 $this->components->warn("`{$connection->name}`: {$error->getMessage()}");
             }

@@ -39,7 +39,7 @@ final class Sftp extends Filesystem
 
     protected function build(Connection $connection): FilesystemOperator
     {
-        $this->needs('League\Flysystem\Sftp\SftpAdapter', 'league/flysystem-sftp-v3');
+        $this->needs('League\Flysystem\PhpseclibV3\SftpAdapter', 'league/flysystem-sftp-v3');
         $credentials = $this->credentials($connection);
 
         return $this->disk([

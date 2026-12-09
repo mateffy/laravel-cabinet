@@ -6,6 +6,7 @@ use Cabinet\Support\Enums;
 use Cabinet\Support\Fixed;
 use Cabinet\Support\FixedFolder;
 use Cabinet\Support\Mount;
+use Illuminate\Support\Arr;
 
 /**
  * The folders that code declares: structure folders, model folders and fixed folders. As the
@@ -122,14 +123,12 @@ final class Structure
 
     private function modelLabel(FolderPath $path, string $key): string
     {
+        // A `model` path is always one segment below its mount, so the mount is always found; the
+        // key is the answer when the row is gone.
         $parent = $path->parent() ?? FolderPath::root();
-        foreach ($this->mounts as $mount) {
-            if ($mount->model !== null && $mount->base->equals($parent)) {
-                return $mount->model::findForFolder($key)?->folderLabel() ?? $key;
-            }
-        }
+        $mount = Arr::first($this->mounts, fn (Mount $mount) => $mount->model !== null && $mount->base->equals($parent));
 
-        return $key;
+        return $mount === null ? $key : ($mount->model::findForFolder($key)?->folderLabel() ?? $key);
     }
 
     /** @param  list<FixedFolder>  $folders */

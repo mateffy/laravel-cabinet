@@ -66,8 +66,11 @@ final class Dropbox extends CloudConnector implements SupportsChanges, SupportsO
 
     public function stat(Connection $connection, string $id): ?RemoteItem
     {
-        $response = $this->postJson($connection, '/files/get_metadata', ['path' => $id]);
-        if ($response->status() === 409) {
+        // A 409 is Dropbox's answer for a path that is gone: it is not a failure of the connection,
+        // so the request goes out without the failure handling of `postJson()`.
+        $response = $this->request($connection)
+            ->post('/files/get_metadata', ['path' => $id]);
+        if ($response->status() === 409 && str_contains($this->errorText($response), 'not_found')) {
             return null;
         }
         if ($response->failed()) {

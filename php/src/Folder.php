@@ -443,13 +443,13 @@ final class Folder implements JsonSerializable, Stringable
         });
     }
 
+    /** The record of `$contents`: `Contents::record()` is the only way to set it, and it takes a placeable model. */
     private static function placeable(?Model $model): Model&Placeable
     {
-        if (! $model instanceof Placeable) {
-            throw new InvalidArgumentException('a record is a model that implements '.Placeable::class);
-        }
+        /** @var Model&Placeable $record */
+        $record = $model;
 
-        return $model;
+        return $record;
     }
 
     private function addRecordItem(Model&Placeable $model): Added

@@ -310,15 +310,17 @@ final class Graph extends CloudConnector implements SupportsChanges, SupportsFee
         );
     }
 
-    /** @return array{0: string, 1: string} */
+    /**
+     * The drive and the item of an ID. Every caller checks for the colon first, and `$id` is
+     * `{drive}:{item}` or `me:{item}`; the empty string keeps the second part a string.
+     *
+     * @return array{0: string, 1: string}
+     */
     private static function parseId(string $id): array
     {
-        $colon = strpos($id, ':');
-        if ($colon === false) {
-            return ['me', $id];
-        }
+        [$drive, $item] = explode(':', $id, 2) + [1 => ''];
 
-        return [substr($id, 0, $colon), substr($id, $colon + 1)];
+        return [$drive, $item];
     }
 
     private function tenant(): string

@@ -20,3 +20,5 @@
 /testbench.yaml export-ignore
 /.gitattributes export-ignore
 /.gitignore export-ignore
+/.editorconfig export-ignore
+/.taplo.toml export-ignore

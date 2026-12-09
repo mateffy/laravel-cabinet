@@ -9,7 +9,7 @@
   ·
   <a href="#setup">Getting started</a>
   ·
-  <a href="https://laravel-cabinet.mateffy.org/#docs">Documentation</a>
+  <a href="https://laravel-cabinet.mateffy.org/reference/">Reference</a>
   ·
   <a href="CONCEPT.md">Concept</a>
 </h3>

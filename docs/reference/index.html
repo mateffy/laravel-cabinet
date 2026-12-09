@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Reference · laravel-cabinet</title>
+<meta name="description" content="The reference of laravel-cabinet: folders, rules, models, entries, image sizes, sources, the HTTP API, authorization, the React components, tenants, configuration and commands.">
+<meta property="og:title" content="Reference · laravel-cabinet">
+<meta property="og:description" content="Each model gets its own folders. You declare the folders and their rules in Rust. Users work with them in a React file browser.">
+<meta property="og:image" content="https://laravel-cabinet.mateffy.org/assets/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1.5' y='1.5' width='29' height='29' fill='%23b8a6ff' stroke='black' stroke-width='3'/><path d='M1.5 16h29' stroke='black' stroke-width='3'/><rect x='12' y='7' width='8' height='3.5' fill='black'/><rect x='12' y='21.5' width='8' height='3.5' fill='black'/></svg>">
+<link rel="stylesheet" href="/assets/fonts.css">
+<link rel="stylesheet" href="/assets/site.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+
+<header class="wrap top">
+  <nav aria-label="Main">
+    <div class="brand">
+      <a class="logo" href="/"><i></i>laravel-cabinet</a>
+      <p class="brand-note">Third-party package, not an official Laravel product.</p>
+    </div>
+    <div class="nav-links">
+      <a class="opt" href="/#folders">Features</a>
+      <a href="/#demo">Demo</a>
+      <a href="/#setup">Setup</a>
+      <a href="/reference/" aria-current="page">Reference</a>
+      <a href="https://github.com/mateffy/laravel-rust-cabinet">GitHub</a>
+    </div>
+  </nav>
+</header>
+
+<main>
+<div class="wrap">
+  <div class="ref-head">
+    <h1>Reference</h1>
+    <p>Folders, rules, entries, image sizes, sources, the HTTP API and the React components. To start, do the <a href="/#setup">setup</a>. The API documentation of the crate is on <a href="https://docs.rs/laravel-cabinet">docs.rs</a>.</p>
+  </div>
+    <div class="docs">
+      <aside class="toc" data-toc>
+        <div class="toc-bar"><b>Reference</b><span data-toc-pct>0 %</span></div>
+        <div class="toc-meter"><i data-toc-meter></i></div>
+        <nav aria-label="Reference">
+          <p class="toc-group">Folders</p>
+          <a href="#doc-paths"><span>01</span>Folders and paths</a>
+          <a href="#doc-rules"><span>02</span>Fixed folders and rules</a>
+          <a href="#doc-models"><span>03</span>Models</a>
+          <p class="toc-group">Entries</p>
+          <a href="#doc-entries"><span>04</span>Add and manage entries</a>
+          <a href="#doc-variants"><span>05</span>Variants and transformers</a>
+          <a href="#doc-sources"><span>06</span>Sources and links</a>
+          <a href="#doc-records"><span>07</span>Records</a>
+          <p class="toc-group">HTTP and React</p>
+          <a href="#doc-http"><span>08</span>HTTP API</a>
+          <a href="#doc-auth"><span>09</span>Authorization</a>
+          <a href="#doc-react"><span>10</span>React components</a>
+          <p class="toc-group">Operations</p>
+          <a href="#doc-tenants"><span>11</span>Tenants</a>
+          <a href="#doc-config"><span>12</span>Configuration</a>
+          <a href="#doc-commands"><span>13</span>Commands</a>
+          <a href="#doc-limits"><span>14</span>Limits</a>
+        </nav>
+      </aside>
+      <div class="doc-body">
+
+        <article class="doc" id="doc-paths">
+          <h3>Folders and paths</h3>
+          <p>Each folder has a path, such as <code>contacts/1/photos</code>. There are three types of folder. Only user folders have a row in the database. The JSON of the API calls a user folder <code>dynamic</code>.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Type</th><th>Comes from</th><th>Database row</th><th>Users can</th></tr></thead>
+            <tbody>
+              <tr><td>Fixed</td><td class="wrap-ok"><code>#[derive(cabinet::Folders)]</code>, on a model or with <code>.fixed::&lt;F&gt;("shared")</code></td><td>no</td><td>open it, add to it</td></tr>
+              <tr><td>Model</td><td class="wrap-ok"><code>HasFolder::BASE</code> and the model's key</td><td>no</td><td>open it</td></tr>
+              <tr><td>User</td><td class="wrap-ok"><code>create()</code>, or an entry added to a path that does not exist yet</td><td>yes, in <code>cabinet_folders</code></td><td>rename, move, delete</td></tr>
+            </tbody>
+          </table></div>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>Folders in code</b></div>
+<pre><span class="k">use</span> cabinet::{Folder, HasFolderExt};
+
+<span class="k">let</span> photos = contact.<span class="f">files</span>(ContactFolder::Photos);      <span class="c">// contacts/1/photos, fixed</span>
+<span class="k">let</span> visit = photos.<span class="f">create</span>(<span class="s">"Site visit"</span>).<span class="k">await</span>?;         <span class="c">// a user folder, in a fixed folder</span>
+visit.<span class="f">create</span>(<span class="s">"Day 1"</span>).<span class="k">await</span>?;                           <span class="c">// a user folder, in a user folder</span>
+
+<span class="k">let</span> listing = contact.<span class="f">folder</span>().<span class="f">list</span>().<span class="k">await</span>?;           <span class="c">// folders, entries, labels, rules</span>
+Folder::<span class="f">parse</span>(<span class="s">"reports/2026"</span>)?.<span class="f">add_bytes</span>(<span class="s">"q1.csv"</span>, csv).<span class="k">await</span>?; <span class="c">// stores the folders above too</span></pre></div>
+          <ul class="facts">
+            <li>A path has no leading or trailing slash, and no empty, <code>.</code> or <code>..</code> segments. Segments have no control characters and no backslashes.</li>
+            <li>Paths compare by bytes, so <code>Photos</code> and <code>photos</code> are two folders.</li>
+            <li>When you rename or move a user folder, everything in it moves too, in one transaction.</li>
+            <li>A <code>shared</code> area without a model: <code>.fixed::&lt;SharedFolder&gt;("shared")</code>. Use <code>""</code> to put fixed folders at the root.</li>
+          </ul>
+        </article>
+
+        <article class="doc" id="doc-rules">
+          <h3>Fixed folders and rules</h3>
+          <p>A fieldless enum declares fixed folders. Each variant is one folder, with its rules. Fixed folders always exist, also when they are empty.</p>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/models/shared.rs</b></div>
+<pre><span class="c">#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::Folders)]</span>
+<span class="k">pub enum</span> <span class="n">SharedFolder</span> {
+    <span class="c">#[folder("brand", label = "Brand assets", accepts = [Image, Pdf], variants = [Variant::Thumb])]</span>
+    Brand,
+    <span class="c">#[folder("playlists", accepts = [Audio, Link])]</span>
+    Playlists,
+    Templates, <span class="c">// "templates", accepts anything</span>
+}</pre></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>In <code>#[folder(…)]</code></th><th>Means</th><th>Default</th></tr></thead>
+            <tbody>
+              <tr><td><code>"photos"</code></td><td>The folder's name in paths</td><td>the variant in snake case</td></tr>
+              <tr><td><code>label = "…"</code></td><td>The name the browser shows</td><td>the name in title case</td></tr>
+              <tr><td><code>accepts = [Image, Pdf]</code></td><td>The kinds it accepts</td><td>any kind</td></tr>
+              <tr><td><code>sources = [Disk, YouTube]</code></td><td>The sources it accepts</td><td>any source</td></tr>
+              <tr><td><code>max_megabytes = 10</code></td><td>The largest file it accepts</td><td>no limit</td></tr>
+              <tr><td><code>single</code></td><td>Holds one entry. A new entry replaces the old one.</td><td>off</td></tr>
+              <tr><td><code>variants = [Variant::Thumb]</code></td><td>The variants its images get</td><td>none</td></tr>
+            </tbody>
+          </table></div>
+          <p>The kinds are <code>Image</code>, <code>Video</code>, <code>Audio</code>, <code>Pdf</code>, <code>Document</code>, <code>Spreadsheet</code>, <code>Presentation</code>, <code>Archive</code>, <code>Text</code>, <code>Link</code>, <code>Record</code> and <code>Other</code>. The crate gets the kind of a file from its contents, or from its extension when the contents do not tell.</p>
+          <p>A user folder uses the rules of the nearest fixed folder above it. It can make them stricter, but not wider:</p>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>Narrow the rules</b></div>
+<pre><span class="k">use</span> cabinet::{Kind, Rules};
+
+<span class="k">let</span> scans = contact.<span class="f">files</span>(ContactFolder::Documents)
+    .<span class="f">create_with</span>(<span class="s">"Scans"</span>, Some(Rules::<span class="f">new</span>().<span class="f">accepts</span>([Kind::Pdf]).<span class="f">max_megabytes</span>(<span class="n">2</span>)))
+    .<span class="k">await</span>?;</pre></div>
+          <p>An entry that a folder does not accept gives <code>Error::Rejected</code>, and the HTTP API answers <code>422</code> with the reason:</p>
+          <ul class="facts">
+            <li><code>this folder accepts image, not pdf</code></li>
+            <li><code>this folder accepts entries from disk, youtube, not from vimeo</code></li>
+            <li><code>this folder accepts files of up to 10.0 MB, and this file has 14.2 MB</code></li>
+          </ul>
+          <p class="callout"><b>Kinds, not sources.</b> <code>accepts = [Video]</code> takes an uploaded MP4 and a YouTube link. Add <code>sources = [YouTube]</code> to take only YouTube.</p>
+        </article>
+
+        <article class="doc" id="doc-models">
+          <h3>Models</h3>
+          <p>Implement <code>HasFolder</code> to give a model type a folder for each model, at <code>BASE/{key}</code>, with its fixed folders inside. Register the type with <code>.model::&lt;Contact&gt;()</code>, so the browser shows the model's label instead of its key.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Item</th><th>Means</th></tr></thead>
+            <tbody>
+              <tr><td><code>type Folders</code></td><td>The enum of fixed folders. <code>NoFolders</code> for none.</td></tr>
+              <tr><td><code>const BASE</code></td><td>The folder that holds the folders of all models of the type, such as <code>contacts</code> or <code>crm/contacts</code>.</td></tr>
+              <tr><td><code>folder_key()</code></td><td>The name of the model's folder in <code>BASE</code>, usually its key.</td></tr>
+              <tr><td><code>folder_label()</code></td><td>The name the browser shows. Default: the key.</td></tr>
+              <tr><td><code>find_for_folder(key)</code></td><td>The model of a folder, for its label.</td></tr>
+              <tr><td><code>list_for_folder()</code></td><td>Optional. The models that <code>BASE</code> lists. Default: none, so <code>BASE</code> lists only the folders that hold something.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>The folders of a model</b></div>
+<pre><span class="k">use</span> cabinet::HasFolderExt;
+
+contact.<span class="f">folder</span>();                              <span class="c">// contacts/1</span>
+contact.<span class="f">files</span>(ContactFolder::Photos);         <span class="c">// contacts/1/photos</span>
+cabinet::folder::<span class="f">of</span>::&lt;Contact&gt;(<span class="s">"1"</span>);       <span class="c">// contacts/1, from a key</span></pre></div>
+          <p>Two model types cannot share a <code>BASE</code>. The app does not start when they do.</p>
+          <p>When you delete a model, delete its files too: call <code>contact.folder().clear_recursive()</code> in a listener of its <code>Deleted</code> event. See <a href="#doc-limits">Limits</a> for why the listener must not be queued.</p>
+        </article>
+
+        <article class="doc" id="doc-entries">
+          <h3>Add and manage entries</h3>
+          <p>An entry is something in a folder: a stored file, an item of a source, or a model of your app. The methods return <code>cabinet::Result</code>. In a handler, <code>.map_err(cabinet::Error::into_laravel)?</code> keeps the HTTP status of the error.</p>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>Entries in code</b></div>
+<pre><span class="k">let</span> folder = contact.<span class="f">files</span>(ContactFolder::Documents);
+
+folder.<span class="f">add_upload</span>(&amp;upload).<span class="k">await</span>?;                     <span class="c">// an UploadedFile from a request</span>
+folder.<span class="f">add_bytes</span>(<span class="s">"offer.pdf"</span>, pdf).<span class="k">await</span>?;
+folder.<span class="f">add_record</span>(&amp;contract).<span class="k">await</span>?;                   <span class="c">// a model, with cabinet::Placeable</span>
+contact.<span class="f">files</span>(ContactFolder::Videos).<span class="f">add_url</span>(<span class="s">"https://youtu.be/Acme-Tour01"</span>).<span class="k">await</span>?;
+contact.<span class="f">files</span>(ContactFolder::Videos).<span class="f">add_external</span>::&lt;YouTube&gt;(<span class="s">"Acme-Tour01"</span>).<span class="k">await</span>?;
+
+<span class="k">let</span> <span class="k">mut</span> entry = folder.<span class="f">first</span>().<span class="k">await</span>?.<span class="f">expect</span>(<span class="s">"an entry"</span>);
+entry.<span class="f">rename</span>(<span class="s">"Offer 2026.pdf"</span>).<span class="k">await</span>?;
+entry.<span class="f">move_to</span>(archive.<span class="f">path</span>()).<span class="k">await</span>?;                   <span class="c">// checks the rules of the new folder</span>
+<span class="k">let</span> copy = entry.<span class="f">copy_to</span>(shared.<span class="f">path</span>()).<span class="k">await</span>?;              <span class="c">// the same stored file</span>
+<span class="k">let</span> used_in = entry.<span class="f">usages</span>().<span class="k">await</span>?;
+entry.<span class="f">delete</span>().<span class="k">await</span>?;                                <span class="c">// the file goes with its last entry</span></pre></div>
+          <div class="pair one">
+            <div class="table-wrap"><table>
+              <thead><tr><th>On a folder</th><th>Does</th></tr></thead>
+              <tbody>
+                <tr><td><code>entries()</code>, <code>first()</code></td><td class="wrap-ok">The entries, in order</td></tr>
+                <tr><td><code>first_url(Variant::Thumb)</code></td><td class="wrap-ok">The variant URL of the first image</td></tr>
+                <tr><td><code>list()</code></td><td class="wrap-ok">Folders and entries, as the browser shows them</td></tr>
+                <tr><td><code>rules()</code>, <code>is_fixed()</code></td><td class="wrap-ok">What it accepts, and whether code declares it</td></tr>
+                <tr><td><code>clear()</code></td><td class="wrap-ok">Deletes its entries, not its folders</td></tr>
+                <tr><td><code>clear_recursive()</code></td><td class="wrap-ok">Deletes everything inside it</td></tr>
+                <tr><td><code>rename</code>, <code>move_to</code>, <code>delete</code></td><td class="wrap-ok">For user folders only</td></tr>
+              </tbody>
+            </table></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>On an entry</th><th>Does</th></tr></thead>
+              <tbody>
+                <tr><td><code>url(Variant::Thumb)</code></td><td class="wrap-ok">The URL of a variant of its image</td></tr>
+                <tr><td><code>url_original()</code></td><td class="wrap-ok">The file, the item's page, or the model's page</td></tr>
+                <tr><td><code>download_url()</code></td><td class="wrap-ok">A download URL, for files</td></tr>
+                <tr><td><code>preview()</code></td><td class="wrap-ok">How the browser shows it</td></tr>
+                <tr><td><code>reposition(n)</code></td><td class="wrap-ok">Moves it to place <code>n</code> in its folder</td></tr>
+                <tr><td><code>usages()</code></td><td class="wrap-ok">The other entries with the same file, item or model</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <ul class="facts">
+            <li>A <code>single</code> folder keeps one entry. <code>add</code> returns the new entry and the IDs of the entries it replaced.</li>
+            <li>A stored file is deleted with its last entry. Set <code>CABINET_DELETE_ORPHANS=false</code> to keep it, and run <code>cabinet:clean</code> later.</li>
+            <li>A name is one segment: no slash, no control characters, up to 255 bytes.</li>
+          </ul>
+        </article>
+
+        <article class="doc" id="doc-variants">
+          <h3>Variants and transformers</h3>
+          <p>The variants of your app are one enum. The name of a variant in URLs and in the database is its name in snake case, such as <code>thumb</code>.</p>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/models/variant.rs</b></div>
+<pre><span class="c">#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, cabinet::Variants)]</span>
+<span class="k">pub enum</span> <span class="n">Variant</span> {
+    <span class="c">#[variant(cover(320, 320), format = Webp)]</span>
+    Thumb,
+    <span class="c">#[variant(contain(1280, 1280), format = Webp, quality = 80)]</span>
+    Large,
+    <span class="c">#[variant(width(1920), name = "hero")]</span>
+    Wide,
+}
+
+<span class="k">let</span> thumb = entry.<span class="f">url</span>(Variant::Thumb).<span class="k">await</span>?;
+<span class="k">let</span> logo = contact.<span class="f">files</span>(ContactFolder::Logo).<span class="f">first_url</span>(Variant::Thumb).<span class="k">await</span>?;</pre></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>In <code>#[variant(…)]</code></th><th>Means</th></tr></thead>
+            <tbody>
+              <tr><td><code>cover(w, h)</code></td><td>Fills <code>w</code> × <code>h</code>, and crops what is outside</td></tr>
+              <tr><td><code>contain(w, h)</code></td><td>Fits inside <code>w</code> × <code>h</code>, and keeps the aspect ratio</td></tr>
+              <tr><td><code>fill(w, h)</code></td><td>Stretches to <code>w</code> × <code>h</code></td></tr>
+              <tr><td><code>width(w)</code>, <code>height(h)</code></td><td>One side. The other side follows the aspect ratio.</td></tr>
+              <tr><td><code>format = Webp</code></td><td><code>Webp</code>, <code>Jpeg</code>, <code>Png</code> or <code>Avif</code>. Default: the original's format</td></tr>
+              <tr><td><code>quality = 80</code></td><td>The quality of lossy formats, from 1 to 100</td></tr>
+              <tr><td><code>name = "hero"</code></td><td>The name in URLs, instead of the snake case name</td></tr>
+            </tbody>
+          </table></div>
+          <p>A transformer makes the variants. Register one with <code>.transformer(…)</code>. Without a transformer, the URL of a variant is the URL of the original.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Transformer</th><th>How</th><th>Stores files</th></tr></thead>
+            <tbody>
+              <tr><td><code>transform::Native::new()</code></td><td class="wrap-ok">Resizes in your binary with the <code>image</code> crate, also in WebAssembly. Feature <code>native</code>.</td><td>yes, next to the original</td></tr>
+              <tr><td><code>transform::Imgproxy::new(url).signed(key, salt)?</code></td><td class="wrap-ok">Signed imgproxy URLs, with the hex <code>IMGPROXY_KEY</code> and <code>IMGPROXY_SALT</code></td><td>no</td></tr>
+              <tr><td><code>transform::Cloudflare::new(zone)</code></td><td class="wrap-ok"><code>/cdn-cgi/image/…</code> URLs of Cloudflare Images</td><td>no</td></tr>
+              <tr><td>your own</td><td class="wrap-ok">Implement <code>cabinet::transform::Transformer</code>: <code>url()</code>, <code>make()</code>, or both</td><td>your choice</td></tr>
+            </tbody>
+          </table></div>
+          <ul class="facts">
+            <li><code>Native</code> makes a variant on the first request for it, or before with <code>laravel cabinet:variants</code>. It reads PNG, JPEG, WebP and GIF, and writes PNG, JPEG and lossless WebP. AVIF becomes WebP. It does not resize images of more than 40 megapixels. To change the limit, use <code>.max_pixels(n)</code>.</li>
+            <li>A URL with a variant name that is not in the enum gives <code>404</code>.</li>
+            <li>The app does not start when a folder uses a variant that is not registered with <code>.variants::&lt;Variant&gt;()</code>.</li>
+          </ul>
+          <div class="pair">
+            <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>A transformer of your own</b></div>
+<pre><span class="k">use</span> cabinet::transform::{Original, Transformer};
+<span class="k">use</span> cabinet::Spec;
+
+<span class="c">#[derive(Debug)]</span>
+<span class="k">struct</span> <span class="n">AcmeImages</span>;
+
+<span class="k">impl</span> <span class="n">Transformer</span> <span class="k">for</span> <span class="n">AcmeImages</span> {
+    <span class="k">fn</span> <span class="f">url</span>(&amp;<span class="k">self</span>, original: Original&lt;'_&gt;, spec: &amp;Spec) -&gt; Option&lt;String&gt; {
+        <span class="k">let</span> width = spec.width?;
+        Some(<span class="f">format!</span>(<span class="s">"https://img.acme.test/w{width}/{}"</span>, original.url))
+    }
+}</pre></div>
+            <div class="window"><div class="window-bar tsx"><span></span><span></span><span></span><b>In React</b></div>
+<pre><span class="c">// Tiles use the variant "thumb".</span>
+&lt;<span class="n">FileBrowser</span>&lt;<span class="s">'thumb'</span> | <span class="s">'large'</span>&gt;
+    root=<span class="s">"contacts/1"</span>
+    thumbnail=<span class="s">"thumb"</span>
+/&gt;
+
+<span class="c">// A logo URL from the handler:</span>
+<span class="c">// first_url(Variant::Thumb)</span>
+&lt;<span class="n">img</span> src={contact.logo} alt=<span class="s">""</span> /&gt;</pre></div>
+          </div>
+        </article>
+
+        <article class="doc" id="doc-sources">
+          <h3>Sources and links</h3>
+          <p>A source turns a URL into an ID, finds a title and a thumbnail, and says how to show the item. The crate stores only the ID and what the source found.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Source</th><th>Stores</th><th>Kind</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><code>Disk</code></td><td>a file on a disk</td><td>from the contents</td><td class="wrap-ok">Always registered</td></tr>
+              <tr><td><code>YouTube</code></td><td>the 11-character ID</td><td>video</td><td class="wrap-ok">Title from oEmbed, no API key. Embeds with <code>youtube-nocookie.com</code>.</td></tr>
+              <tr><td><code>Vimeo</code></td><td>the numeric ID</td><td>video</td><td class="wrap-ok">Title and thumbnail from oEmbed</td></tr>
+              <tr><td><code>Link</code></td><td>the URI</td><td>link, or the scheme's kind</td><td class="wrap-ok">Never fetches. <code>http</code>, <code>https</code>, and the schemes you allow.</td></tr>
+              <tr><td>your own</td><td>an ID</td><td>your choice</td><td class="wrap-ok">Implement <code>cabinet::sources::Source</code></td></tr>
+            </tbody>
+          </table></div>
+          <p><code>Link</code> stores IDs of other apps without a reachable URL, such as <code>spotify:track:…</code> or <code>figma://file/…</code>. Allow a scheme with <code>Scheme</code>. A URI with a scheme that you did not allow, such as <code>javascript:</code>, is refused.</p>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/app.rs</b></div>
+<pre><span class="c">// track_id: your function that reads the ID from spotify:track:{id}</span>
+.<span class="f">source</span>(Link::<span class="f">new</span>().<span class="f">scheme</span>(
+    Scheme::<span class="f">new</span>(<span class="s">"spotify"</span>)
+        .<span class="f">kind</span>(Kind::Audio)
+        .<span class="f">embed</span>(|uri| <span class="f">track_id</span>(uri).<span class="f">map</span>(|id| <span class="f">format!</span>(<span class="s">"https://open.spotify.com/embed/track/{id}"</span>)))
+        .<span class="f">open</span>(|uri| <span class="f">track_id</span>(uri).<span class="f">map</span>(|id| <span class="f">format!</span>(<span class="s">"https://open.spotify.com/track/{id}"</span>))),
+))</pre></div>
+          <p>A source of your own needs a name, a kind and a preview. <code>parse</code> and <code>resolve</code> are optional. <code>sources::oembed::fetch</code> asks an oEmbed endpoint:</p>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/sources.rs</b></div>
+<pre><span class="k">use</span> cabinet::sources::{oembed, ExternalInfo, Source};
+<span class="k">use</span> cabinet::{Kind, Preview};
+
+<span class="c">#[derive(Debug)]</span>
+<span class="k">pub struct</span> <span class="n">AcmeScans</span>;
+
+<span class="k">impl</span> <span class="n">Source</span> <span class="k">for</span> <span class="n">AcmeScans</span> {
+    <span class="k">const</span> NAME: &amp;<span class="k">'static</span> str = <span class="s">"acme-scans"</span>;
+
+    <span class="k">fn</span> <span class="f">kind</span>(&amp;<span class="k">self</span>, _id: &amp;str) -&gt; Kind {
+        Kind::Other
+    }
+
+    <span class="k">fn</span> <span class="f">parse</span>(&amp;<span class="k">self</span>, url: &amp;str) -&gt; Option&lt;String&gt; {
+        url.<span class="f">strip_prefix</span>(<span class="s">"https://scans.acme.test/s/"</span>).<span class="f">map</span>(str::to_owned)
+    }
+
+    <span class="k">async fn</span> <span class="f">resolve</span>(&amp;<span class="k">self</span>, id: &amp;str) -&gt; laravel::Result&lt;ExternalInfo&gt; {
+        oembed::<span class="f">fetch</span>(<span class="s">"https://scans.acme.test/oembed"</span>, <span class="f">format!</span>(<span class="s">"https://scans.acme.test/s/{id}"</span>)).<span class="k">await</span>
+    }
+
+    <span class="k">fn</span> <span class="f">preview</span>(&amp;<span class="k">self</span>, id: &amp;str, _info: &amp;ExternalInfo) -&gt; Preview {
+        Preview::Embed { url: <span class="f">format!</span>(<span class="s">"https://scans.acme.test/embed/{id}"</span>), aspect: None }
+    }
+}</pre></div>
+          <ul class="facts">
+            <li>Register it with <code>.source(AcmeScans)</code>. A source with the same name replaces the earlier one.</li>
+            <li>Embeds come only from a source's own template, never from what a user typed. The React components show only <code>https://</code> embeds, in a sandboxed frame.</li>
+            <li>A failed <code>resolve</code> does not stop the entry. <code>cabinet:refresh</code> asks the sources again later.</li>
+          </ul>
+        </article>
+
+        <article class="doc" id="doc-records">
+          <h3>Records</h3>
+          <p>A record is a model of your app in a folder, like a file: a contract next to its PDF, or a project in a client's folder. Implement <code>Placeable</code>, and register the type with <code>.record::&lt;Contract&gt;()</code>.</p>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/models/contract.rs</b></div>
+<pre><span class="k">impl</span> cabinet::<span class="n">Placeable</span> <span class="k">for</span> <span class="n">Contract</span> {
+    <span class="k">const</span> TYPE: &amp;<span class="k">'static</span> str = <span class="s">"contract"</span>;
+
+    <span class="k">fn</span> <span class="f">record_key</span>(&amp;<span class="k">self</span>) -&gt; String { <span class="k">self</span>.id.<span class="f">to_string</span>() }
+    <span class="k">fn</span> <span class="f">record_title</span>(&amp;<span class="k">self</span>) -&gt; String { <span class="k">self</span>.title.<span class="f">clone</span>() }
+    <span class="k">fn</span> <span class="f">record_url</span>(&amp;<span class="k">self</span>) -&gt; Option&lt;String&gt; { Some(<span class="f">format!</span>(<span class="s">"/contracts/{}"</span>, <span class="k">self</span>.id)) }
+
+    <span class="k">async fn</span> <span class="f">find_record</span>(key: &amp;str) -&gt; laravel::Result&lt;Option&lt;Self&gt;&gt; {
+        Contract::<span class="f">find</span>(key.<span class="f">parse</span>::&lt;i64&gt;()?).<span class="k">await</span>
+    }
+}
+
+contact.<span class="f">files</span>(ContactFolder::Documents).<span class="f">add_record</span>(&amp;contract).<span class="k">await</span>?;</pre></div>
+          <p>The entry keeps the title and the URL from when it was added. <code>cabinet:refresh</code> updates them.</p>
+        </article>
+
+        <article class="doc" id="doc-http">
+          <h3>HTTP API</h3>
+          <p>The API is on by default, under <code>CABINET_PREFIX</code> (<code>/cabinet</code>), in the <code>web</code> middleware group. The React components use it.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Method</th><th>Path</th><th>Does</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET</code></td><td><code>/folders?path=…&amp;search=…</code></td><td>Lists a folder</td></tr>
+              <tr><td><code>POST</code></td><td><code>/folders</code></td><td>Makes a user folder <code>{ parent, name }</code></td></tr>
+              <tr><td><code>PATCH</code></td><td><code>/folders</code></td><td>Renames <code>{ path, name }</code> or moves <code>{ path, parent }</code></td></tr>
+              <tr><td><code>DELETE</code></td><td><code>/folders?path=…</code></td><td>Deletes a user folder and everything in it</td></tr>
+              <tr><td><code>POST</code></td><td><code>/entries</code></td><td>Uploads a file, multipart: <code>folder</code>, <code>file</code></td></tr>
+              <tr><td><code>POST</code></td><td><code>/links</code></td><td>Adds a URL <code>{ folder, url, name? }</code></td></tr>
+              <tr><td><code>GET</code></td><td><code>/entries/{id}</code></td><td>The entry, and where else it is used</td></tr>
+              <tr><td><code>PATCH</code></td><td><code>/entries/{id}</code></td><td><code>{ name }</code>, <code>{ folder }</code>, <code>{ to_root: true }</code> or <code>{ position }</code></td></tr>
+              <tr><td><code>DELETE</code></td><td><code>/entries/{id}</code></td><td>Deletes the entry</td></tr>
+              <tr><td><code>POST</code></td><td><code>/entries/{id}/copies</code></td><td>Puts the entry in <code>{ folder }</code> too</td></tr>
+              <tr><td><code>GET</code></td><td><code>/entries/{id}/content</code></td><td>The file, inline, with a byte range</td></tr>
+              <tr><td><code>GET</code></td><td><code>/entries/{id}/download</code></td><td>The file, as a download</td></tr>
+              <tr><td><code>GET</code></td><td><code>/entries/{id}/variants/{variant}</code></td><td>An image variant, or a redirect to it</td></tr>
+            </tbody>
+          </table></div>
+          <ul class="facts">
+            <li>Status codes: <code>403</code> when the authorizer refuses or a folder is fixed, <code>404</code> for an unknown entry, folder or variant, <code>409</code> for a folder that exists, <code>422</code> for a rejected entry, an invalid path or an unknown URL.</li>
+            <li><code>/content</code> sends a file inline only when its type cannot run scripts: images except SVG, video, audio, PDF, plain text and CSV. Other files, such as HTML and SVG, go out as <code>application/octet-stream</code>.</li>
+            <li>Uploads larger than <code>CABINET_MAX_UPLOAD_MEGABYTES</code> are refused before the handler runs.</li>
+          </ul>
+          <p>Every handler is public in <code>cabinet::http</code>. Set <code>CABINET_ROUTES=false</code> and add the routes yourself, for example with your own middleware around them:</p>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/routes/web.rs</b></div>
+<pre><span class="k">pub fn</span> <span class="f">routes</span>(route: &amp;<span class="k">mut</span> Router) {
+    <span class="c">// prefix, and the largest upload in megabytes</span>
+    cabinet::http::<span class="f">routes</span>(route, <span class="s">"/files/api"</span>, <span class="n">50</span>);
+}</pre></div>
+        </article>
+
+        <article class="doc" id="doc-auth">
+          <h3>Authorization</h3>
+          <p>The API is closed until you allow access. When the API is on and no authorizer is registered, the app does not start. It says why: <code>the HTTP API is on, but no authorizer is registered</code>.</p>
+          <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/app.rs</b></div>
+<pre><span class="k">use</span> cabinet::Action;
+
+.<span class="f">authorize</span>(cabinet::<span class="f">authorize_with</span>(|user: Option&lt;User&gt;, action, target| <span class="k">async move</span> {
+    <span class="k">let</span> Some(user) = user <span class="k">else</span> { <span class="k">return</span> Ok(<span class="k">false</span>) };
+    Ok(<span class="k">match</span> target.folder.<span class="f">segments</span>().<span class="f">next</span>() {
+        Some(<span class="s">"contacts"</span>) =&gt; user.<span class="f">can_see_contacts</span>(),
+        Some(<span class="s">"shared"</span>) =&gt; action == Action::View || user.is_admin,
+        _ =&gt; <span class="k">false</span>,
+    })
+}))</pre></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Action</th><th>For</th></tr></thead>
+            <tbody>
+              <tr><td><code>View</code></td><td>List a folder. Show, download or preview an entry.</td></tr>
+              <tr><td><code>Create</code></td><td>Add an entry or a folder to a folder. Also the target folder of a move or a copy.</td></tr>
+              <tr><td><code>Update</code></td><td>Rename, move or reorder an entry or a folder.</td></tr>
+              <tr><td><code>Delete</code></td><td>Delete an entry or a folder.</td></tr>
+            </tbody>
+          </table></div>
+          <ul class="facts">
+            <li>The <code>target</code> has the <code>folder</code> path, and for actions on an entry, the <code>entry</code> with its ID, kind and source.</li>
+            <li><code>authorize_with</code> gives your closure the logged-in user of type <code>User</code>, or <code>None</code> for a guest.</li>
+            <li>For full access to the request, implement <code>cabinet::Authorizer</code> yourself.</li>
+            <li><code>cabinet::AllowAll</code> allows every request, also from guests. Use it for demos, or behind middleware of your own.</li>
+          </ul>
+        </article>
+
+        <article class="doc" id="doc-react">
+          <h3>React components</h3>
+          <p>The npm package <a href="https://www.npmjs.com/package/@laravel-cabinet/react"><code>@laravel-cabinet/react</code></a> needs React 19 and has no other runtime dependencies. The client reads the <code>XSRF-TOKEN</code> cookie and sends it on each request that is not <code>GET</code>.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Component</th><th>Is</th></tr></thead>
+            <tbody>
+              <tr><td><code>&lt;FileBrowser&gt;</code></td><td>Breadcrumbs, upload by drag and drop with progress, drag to move, inline rename, a context menu, a details panel with "Used in", and paste a URL to add a link. Fixed folders show a lock.</td></tr>
+              <tr><td><code>&lt;FilePicker&gt;</code></td><td>A dialog with a file browser. <code>accept</code> and <code>max</code> limit what the user can pick.</td></tr>
+              <tr><td><code>&lt;FileInput&gt;</code></td><td>A form field with the chosen entries as cards. It works with Inertia's <code>useForm</code>.</td></tr>
+              <tr><td><code>&lt;FilePreview&gt;</code></td><td>One entry: image, video, audio, PDF, embed, link, or an icon. Also without a provider.</td></tr>
+              <tr><td><code>useFolder</code>, <code>useUpload</code>, <code>useSelection</code></td><td class="wrap-ok">Hooks to build your own components.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="pair">
+            <div class="window"><div class="window-bar tsx"><span></span><span></span><span></span><b>A form field with Inertia</b></div>
+<pre><span class="k">const</span> [files, setFiles] = <span class="f">useState</span>(photos);
+<span class="k">const</span> form = <span class="f">useForm</span>({ photo_ids: <span class="f">ids</span>(photos) });
+
+&lt;<span class="n">FileInput</span>
+    label=<span class="s">"Photos"</span>
+    value={files}
+    onChange={(entries) =&gt; {
+        <span class="f">setFiles</span>(entries);
+        form.<span class="f">setData</span>(<span class="s">'photo_ids'</span>, <span class="f">ids</span>(entries));
+    }}
+    root={<span class="s">`contacts/${contact.id}`</span>}
+    accept={[<span class="s">'image'</span>]}
+    max={<span class="n">3</span>}
+/&gt;</pre></div>
+            <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>The handler that gets the IDs</b></div>
+<pre><span class="k">for</span> id <span class="k">in</span> &amp;input.photo_ids {
+    <span class="k">let</span> entry = Entry::<span class="f">find_or_fail</span>(id)
+        .<span class="k">await</span>
+        .<span class="f">map_err</span>(cabinet::Error::into_laravel)?;
+    entry
+        .<span class="f">copy_to</span>(contact.<span class="f">files</span>(ContactFolder::Photos).<span class="f">path</span>())
+        .<span class="k">await</span>
+        .<span class="f">map_err</span>(cabinet::Error::into_laravel)?;
+}</pre></div>
+          </div>
+          <p>Theme the components with CSS variables on <code>.cab-root</code>: <code>--cab-bg</code>, <code>--cab-fg</code>, <code>--cab-muted</code>, <code>--cab-border</code>, <code>--cab-accent</code>, <code>--cab-accent-fg</code>, <code>--cab-selected</code>, <code>--cab-radius</code>, <code>--cab-font</code> and <code>--cab-shadow</code>. The <code>theme</code> prop of <code>CabinetProvider</code> is <code>'light'</code>, <code>'dark'</code> or <code>'auto'</code>.</p>
+          <p>All props, the hooks and the client: <a href="https://github.com/mateffy/laravel-rust-cabinet/blob/main/packages/react/README.md">the README of the package</a>.</p>
+        </article>
+
+        <article class="doc" id="doc-tenants">
+          <h3>Tenants</h3>
+          <p>With <a href="https://laravel-tenants.mateffy.org">laravel-tenants</a> and the <code>tenants</code> feature, each tenant has its own files and its own tables. Inside a tenant scope, files go to <code>{TENANCY_DISK_PREFIX}/{tenant}/{CABINET_DIRECTORY}/…</code> on <code>TENANCY_DISK</code>, and queries use the tenant's database. Deleting a tenant deletes its files.</p>
+          <div class="pair">
+            <div class="window"><div class="window-bar toml"><span></span><span></span><span></span><b>Cargo.toml</b></div>
+<pre>[dependencies]
+laravel-cabinet = { version = <span class="s">"0.1"</span>, features = [<span class="s">"tenants"</span>, <span class="s">"native"</span>] }</pre></div>
+            <div class="window"><div class="window-bar"><span></span><span></span><span></span><b>src/app.rs</b></div>
+<pre>laravel::db::<span class="f">migrations!</span>(<span class="k">fn</span> tenant_migrations = <span class="s">"database/tenant_migrations"</span>);
+
+providers.<span class="f">add</span>(TenancyServiceProvider::<span class="f">new</span>(
+    cabinet::tenants::<span class="f">with_migrations</span>(<span class="f">tenant_migrations</span>()),
+));
+providers.<span class="f">add</span>(CabinetServiceProvider::<span class="f">new</span>().<span class="f">without_migrations</span>() <span class="c">/* … */</span>);</pre></div>
+          </div>
+          <p>Outside a tenant scope, cabinet uses <code>CABINET_DISK</code> and the default connection, as without the feature.</p>
+        </article>
+
+        <article class="doc" id="doc-config">
+          <h3>Configuration</h3>
+          <p>The provider reads these variables from the environment.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Variable</th><th>Default</th><th>Means</th></tr></thead>
+            <tbody>
+              <tr><td><code>CABINET_DISK</code></td><td><code>local</code></td><td>The disk for files and variants. The app does not start if it is not configured.</td></tr>
+              <tr><td><code>CABINET_DIRECTORY</code></td><td><code>cabinet</code></td><td>The directory on the disk</td></tr>
+              <tr><td><code>CABINET_CONNECTION</code></td><td>the default</td><td>The database connection of the tables</td></tr>
+              <tr><td><code>CABINET_ROUTES</code></td><td><code>true</code></td><td>Registers the HTTP API</td></tr>
+              <tr><td><code>CABINET_PREFIX</code></td><td><code>/cabinet</code></td><td>Where the API is. Starts with <code>/</code>, does not end with one.</td></tr>
+              <tr><td><code>CABINET_MAX_UPLOAD_MEGABYTES</code></td><td><code>100</code></td><td>The largest upload the API accepts. A folder's rules can lower it.</td></tr>
+              <tr><td><code>CABINET_URL_MINUTES</code></td><td><code>60</code></td><td>How long a temporary URL to a file works</td></tr>
+              <tr><td><code>CABINET_DELETE_ORPHANS</code></td><td><code>true</code></td><td>Deletes a stored file with its last entry</td></tr>
+            </tbody>
+          </table></div>
+          <p>The crate features are <code>sqlite</code> (default), <code>postgres</code>, <code>mysql</code>, <code>native</code>, <code>tenants</code> and <code>typescript</code>. The app's database driver must be one of the enabled ones.</p>
+        </article>
+
+        <article class="doc" id="doc-commands">
+          <h3>Commands</h3>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Command</th><th>Does</th></tr></thead>
+            <tbody>
+              <tr><td><code>cabinet:variants [--variant thumb] [--fresh]</code></td><td class="wrap-ok">Makes the native variants of all images before the first request. <code>--fresh</code> makes them again.</td></tr>
+              <tr><td><code>cabinet:refresh</code></td><td class="wrap-ok">Asks the sources again for titles and thumbnails, and updates the titles of records.</td></tr>
+              <tr><td><code>cabinet:clean [--dry-run]</code></td><td class="wrap-ok">Deletes stored files that no entry has. <code>--dry-run</code> only lists them.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="window"><div class="window-bar sh"><span></span><span></span><span></span><b>terminal</b></div>
+<pre>laravel cabinet:variants --variant thumb
+laravel cabinet:clean --dry-run</pre></div>
+        </article>
+
+        <article class="doc" id="doc-limits">
+          <h3>Limits</h3>
+          <p>These come from Laravel Rust 0.2.</p>
+          <div class="limits">
+            <div class="limit"><h4>Three disk drivers</h4><p>Disks are local, S3 and Laravel Cloud only. There is no way to add a driver, such as FTP.</p></div>
+            <div class="limit"><h4>Visibility per disk</h4><p>Visibility is set for a disk, not for a file. Private files use temporary URLs or the API.</p></div>
+            <div class="limit"><h4>One byte range</h4><p>A request can ask for one byte range, not for several.</p></div>
+            <div class="limit"><h4>Deleted events</h4><p>Queued listeners cannot handle <code>Deleted</code> events, and bulk deletes skip events. Delete a model's files in a listener that runs at once, with <code>folder.clear_recursive()</code>. Run <code>cabinet:clean</code> for what bulk deletes leave.</p></div>
+          </div>
+        </article>
+      </div>
+    </div>
+
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>laravel-cabinet 0.1.0 · MIT</span>
+    <span><a href="https://github.com/mateffy/laravel-rust-cabinet">GitHub</a> · <a href="https://crates.io/crates/laravel-cabinet">crates.io</a> · <a href="https://www.npmjs.com/package/@laravel-cabinet/react">npm</a> · <a href="https://laravel.com/rust/docs">Laravel Rust</a></span>
+    <p class="legal">© 2026 <a href="https://mateffy.me">Lukas Mateffy</a> · <a href="/legal/">Legal and privacy</a></p>
+    <p class="disclaimer">laravel-cabinet is an independent project. It is not an official Laravel product. It is not affiliated with or endorsed by Laravel or the Laravel team. "Laravel" is a trademark of Laravel Holdings Inc.</p>
+  </div>
+</footer>
+
+<script type="module" src="/assets/site.js"></script>
+</body>
+</html>

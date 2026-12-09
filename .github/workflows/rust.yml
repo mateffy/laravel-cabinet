@@ -82,7 +82,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: packages/react
+        working-directory: react
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

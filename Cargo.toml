@@ -1,74 +1,9 @@
 [workspace]
-# The derive macros (`#[derive(cabinet::Variants)]`, `#[derive(cabinet::Folders)]`) live in macros/.
-members = [".", "macros"]
-# The demo app is an app of its own, with its own lock file.
-exclude = ["example"]
-
-[package]
-name = "laravel-cabinet"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.99"
-description = "Files and folders for Laravel Rust apps: model folders, folder rules, thumbnails, videos and links, an HTTP API, and React components"
-readme = "README.md"
-license = "MIT"
-repository = "https://github.com/mateffy/laravel-rust-cabinet"
-homepage = "https://laravel-cabinet.mateffy.org"
-documentation = "https://docs.rs/laravel-cabinet"
-keywords = ["laravel", "files", "media", "uploads", "storage"]
-categories = ["filesystem", "web-programming"]
-# The crate itself: no tests, website, React package, example app, or CI files.
-include = ["/src", "/database", "/build.rs", "/README.md", "/CONCEPT.md", "/LICENSE.md"]
-
-[package.metadata.cargo-machete]
-# Imported as `laravel` and `tenancy`, which cargo-machete cannot match to the package names.
-ignored = ["laravel-rust", "laravel-tenants"]
-
-[package.metadata.docs.rs]
-all-features = true
-
-[lib]
-# Published as `laravel-cabinet`, imported as `cabinet`.
-name = "cabinet"
-
-[features]
-default = ["sqlite"]
-# The database drivers. The app's driver has to be one of them.
-postgres = ["laravel-rust/database-postgres", "laravel-tenants?/postgres"]
-mysql = ["laravel-rust/database-mysql", "laravel-tenants?/mysql"]
-sqlite = ["laravel-rust/database-sqlite", "laravel-tenants?/sqlite"]
-# Image variants made in the app's own binary, with the `image` crate. Works in WebAssembly too.
-native = ["dep:image"]
-# Files of each tenant under its own directory, with laravel-tenants.
-tenants = ["dep:laravel-tenants"]
-# TypeScript types for the React package: `cargo test --features typescript` writes them.
-typescript = ["dep:ts-rs"]
-
-[dependencies]
-laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
-laravel-cabinet-macros = { path = "macros", version = "=0.1.0" }
-laravel-tenants = { version = "0.3", default-features = false, optional = true }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"], optional = true }
-ts-rs = { version = "11", optional = true, features = ["serde-json-impl"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-thiserror = "2"
-futures = "0.3"
-tokio = { version = "1", features = ["rt"] }
-tracing = "0.1"
-sha2 = "0.10"
-hmac = "0.12"
-hex = "0.4"
-base64 = "0.22"
-url = "2"
-
-[dev-dependencies]
-# The test database's driver comes from the features: `--features postgres` or `--features mysql`.
-laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
-
-[lints]
-workspace = true
+# The Rust crate is in rust/, and its derive macros are in rust/macros/.
+members = ["rust", "rust/macros"]
+# The example app is an app of its own, with its own lock file.
+exclude = ["rust/example"]
+resolver = "3"
 
 # Line tables keep panic locations while making debug builds much smaller.
 [profile.dev]

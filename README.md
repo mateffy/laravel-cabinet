@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://laravel-cabinet.mateffy.org"><img src="https://raw.githubusercontent.com/mateffy/laravel-rust-cabinet/main/docs/assets/banner.png" alt="laravel-cabinet: files and folders for Laravel Rust apps" width="100%"></a>
+  <a href="https://laravel-cabinet.mateffy.org"><img src="https://raw.githubusercontent.com/mateffy/laravel-cabinet/main/docs/assets/banner.png" alt="laravel-cabinet: files and folders for Laravel Rust apps" width="100%"></a>
 </p>
 
 <h3 align="center">
@@ -15,7 +15,7 @@
 </h3>
 
 <p align="center">
-  <a href="https://github.com/mateffy/laravel-rust-cabinet/actions/workflows/rust.yml"><img src="https://img.shields.io/github/actions/workflow/status/mateffy/laravel-rust-cabinet/rust.yml?branch=main&style=for-the-badge&labelColor=000000&label=build" alt="Build"></a>
+  <a href="https://github.com/mateffy/laravel-cabinet/actions/workflows/rust.yml"><img src="https://img.shields.io/github/actions/workflow/status/mateffy/laravel-cabinet/rust.yml?branch=main&style=for-the-badge&labelColor=000000&label=build" alt="Build"></a>
   <a href="https://crates.io/crates/laravel-cabinet"><img src="https://img.shields.io/crates/v/laravel-cabinet?style=for-the-badge&labelColor=000000" alt="crates.io"></a>
   <a href="https://www.npmjs.com/package/@laravel-cabinet/react"><img src="https://img.shields.io/npm/v/@laravel-cabinet/react?style=for-the-badge&labelColor=000000&label=react" alt="npm"></a>
   <img src="https://img.shields.io/badge/laravel%20rust-0.2-b8a6ff?style=for-the-badge&labelColor=000000" alt="Laravel Rust 0.2">

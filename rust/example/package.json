@@ -25,7 +25,7 @@
         "tailwindcss": "^4.3.3",
         "typescript": "^5.9.3",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-        "@laravel-cabinet/react": "file:../packages/react"
+        "@laravel-cabinet/react": "file:../../react"
     },
     "devDependencies": {
         "@types/node": "^22.13.5",

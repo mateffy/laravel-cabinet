@@ -1,12 +1,20 @@
+# Rust
 /target
 Cargo.lock
+/rust/example/target
+/rust/example/storage
+/rust/example/public/build
+/rust/demo/dist
+/rust/demo/dist-root
+/rust/demo/public/bundle
+
+# PHP
+/vendor
+/composer.lock
+.phpunit.result.cache
+.phpunit.cache
+/php/workbench/.env
+
+# JavaScript
 node_modules
-/packages/react/dist
-/example/target
-/example/node_modules
-/example/storage
-/example/public/build
-/demo/node_modules
-/demo/dist
-/demo/dist-root
-/demo/public/bundle
+/react/dist

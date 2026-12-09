@@ -16,7 +16,7 @@ ignored = ["laravel-rust", "laravel-cabinet", "image"]
 [dependencies]
 laravel-rust = { version = "0.2", features = ["database-sqlite"] }
 laravel-cabinet = { path = "..", default-features = false, features = ["sqlite", "native"] }
-laravel-rust-wasm = { path = "../../laravel-rust-wasm/crate", version = "0.1" }
+laravel-rust-wasm = { path = "../../../laravel-rust-wasm/crate", version = "0.1" }
 # The seeder draws the demo's pictures.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 mimalloc = "0.1"

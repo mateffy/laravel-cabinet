@@ -6,10 +6,12 @@ Two packages implement this specification:
 
 | Package | Language | Version | Repository |
 |---|---|---|---|
-| `laravel-cabinet` (crate `cabinet`) | Rust, Laravel Rust 0.2 | 0.2.0 | `mateffy/laravel-cabinet` |
-| `capevace/cabinet` | PHP 8.3+, Laravel 12+ | 2.0.0 | `capevace/cabinet`, branch `2.x` |
+| `laravel-cabinet` on crates.io (crate `cabinet`) | Rust, Laravel Rust 0.2 | 0.2.0 | `rust/` |
+| `mateffy/laravel-cabinet` on Packagist | PHP 8.3+, Laravel 12+ | 2.0.0 | `php/` |
 
-Both use the same React package, `@laravel-cabinet/react` 0.2.0.
+Both use the same React package, `@laravel-cabinet/react` 0.2.0, in `react/`. All live in the
+monorepo `mateffy/laravel-cabinet`. PHP cabinet 1 was `capevace/cabinet`. Version 2 builds on its
+code, which is in `php/` with its history, under the new package name.
 
 The two packages must be interchangeable. An app that uses one package can be rebuilt with the other
 package on the same database and the same disk, with no change to the data. This document is the
@@ -815,8 +817,9 @@ An app that moves between the two packages must give the same prefix.
 
 PHP only. The steps:
 
-1. **`composer require capevace/cabinet:^2.0`.**
-2. **Rector:** `vendor/bin/rector process --config vendor/capevace/cabinet/rector.php`. The set
+1. **Change the package:** `composer remove capevace/cabinet` and
+   `composer require mateffy/laravel-cabinet:^2.0`. The namespace stays `Cabinet\`.
+2. **Rector:** `vendor/bin/rector process --config vendor/mateffy/laravel-cabinet/php/rector.php`. The set
    `CabinetSetList::UPGRADE_2_0` changes these mechanically:
 
    | Cabinet 1 | Cabinet 2 |
@@ -826,7 +829,7 @@ PHP only. The steps:
    | `Cabinet::attach`, `syncOne`, `syncMany` | `->references(...)->attach()`, `->sync()` |
    | renamed exceptions and facades | their new names |
 
-3. **The agent skill `cabinet-upgrade`** (`skills/cabinet-upgrade/SKILL.md`) does the parts that
+3. **The agent skill `cabinet-upgrade`** (`php/skills/cabinet-upgrade/SKILL.md`, in the Composer archive) does the parts that
    need judgment:
    - declare role enums from the string roles;
    - map directories to fixed or user folders;

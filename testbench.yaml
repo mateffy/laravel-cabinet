@@ -4,7 +4,7 @@ providers:
   # - Workbench\App\Providers\WorkbenchServiceProvider
 
 migrations:
-  - workbench/database/migrations
+  - php/workbench/database/migrations
 
 seeders:
   - Workbench\Database\Seeders\DatabaseSeeder
@@ -29,5 +29,5 @@ workbench:
     - laravel-assets
   sync:
     - from: storage
-      to: workbench/storage
+      to: php/workbench/storage
       reverse: true

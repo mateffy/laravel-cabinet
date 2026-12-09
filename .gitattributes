@@ -1,0 +1,22 @@
+# Composer installs mateffy/laravel-cabinet from archives of this repository.
+# The archives hold only the PHP package: php/src, php/config, php/database,
+# php/resources, php/routes, and the files at the root that Composer needs.
+/.github export-ignore
+/rust export-ignore
+/react export-ignore
+/website export-ignore
+/spec export-ignore
+/scripts export-ignore
+/php/tests export-ignore
+/php/workbench export-ignore
+/Cargo.toml export-ignore
+/Cargo.lock export-ignore
+/rust-toolchain.toml export-ignore
+/rustfmt.toml export-ignore
+/clippy.toml export-ignore
+/deny.toml export-ignore
+/_typos.toml export-ignore
+/phpunit.xml.dist export-ignore
+/testbench.yaml export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore

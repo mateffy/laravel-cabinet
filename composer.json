@@ -1,0 +1,80 @@
+{
+    "name": "mateffy/laravel-cabinet",
+    "description": "Files and folders for Laravel apps: model folders with rules, references from models to files, videos and links, external storage such as SharePoint and Dropbox, an HTTP API, and React components. The PHP version of cabinet.",
+    "keywords": [
+        "laravel",
+        "files",
+        "folders",
+        "media",
+        "uploads",
+        "storage",
+        "sharepoint"
+    ],
+    "homepage": "https://laravel-cabinet.mateffy.org",
+    "support": {
+        "issues": "https://github.com/mateffy/laravel-cabinet/issues",
+        "source": "https://github.com/mateffy/laravel-cabinet"
+    },
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Lukas Mateffy",
+            "email": "hello@mateffy.me"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "spatie/laravel-package-tools": "^1.92",
+        "illuminate/contracts": "^12.0 || ^13.0",
+        "ext-fileinfo": "*"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10",
+        "mateffy/ai-translations": "^2.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "Cabinet\\": "php/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Cabinet\\Tests\\": "php/tests/",
+            "Workbench\\App\\": "php/workbench/app/",
+            "Workbench\\Database\\Factories\\": "php/workbench/database/factories/",
+            "Workbench\\Database\\Seeders\\": "php/workbench/database/seeders/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Cabinet\\CabinetServiceProvider"
+            ],
+            "aliases": {
+                "Cabinet": "Cabinet\\Facades\\Cabinet"
+            }
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "kylekatarnls/update-helper": true
+        }
+    },
+    "scripts": {
+        "post-autoload-dump": [
+            "@clear",
+            "@prepare"
+        ],
+        "clear": "@php vendor/bin/testbench package:purge-skeleton --ansi",
+        "prepare": "@php vendor/bin/testbench package:discover --ansi",
+        "build": "@php vendor/bin/testbench workbench:build --ansi",
+        "serve": [
+            "Composer\\Config::disableProcessTimeout",
+            "@build",
+            "@php vendor/bin/testbench serve --ansi"
+        ],
+        "translate": "@php vendor/bin/testbench translate --lang-dir=./resources/lang --fast --base-language=de"
+    },
+    "minimum-stability": "stable"
+}

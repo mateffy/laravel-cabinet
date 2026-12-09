@@ -116,6 +116,9 @@ describe('createClient', () => {
   });
 
   it.each([
+    ['renameFolder', (client: CabinetClient) => client.renameFolder('crm/contacts/42/logos', 'brand'), 'PATCH', '/cabinet/folders', { path: 'crm/contacts/42/logos', name: 'brand' }],
+    ['moveFolder', (client: CabinetClient) => client.moveFolder('drafts', 'crm/contacts/42'), 'PATCH', '/cabinet/folders', { path: 'drafts', parent: 'crm/contacts/42' }],
+    ['updateEntry', (client: CabinetClient) => client.updateEntry('01JACME', { folder: 'shared' }), 'PATCH', '/cabinet/entries/01JACME', { folder: 'shared' }],
     ['duplicateEntry', (client: CabinetClient) => client.duplicateEntry('01JACME', 'shared'), 'POST', '/cabinet/entries/01JACME/duplicates', { folder: 'shared' }],
     ['duplicateEntry without a folder', (client: CabinetClient) => client.duplicateEntry('01JACME'), 'POST', '/cabinet/entries/01JACME/duplicates', {}],
     [
@@ -163,5 +166,97 @@ describe('createClient', () => {
     const client = createClient({ prefix: '/files' });
     expect(client.connectUrl('dropbox', 'Acme Dropbox', 'connections/acme')).toBe('/files/connections/connect/dropbox?name=Acme+Dropbox&mount=connections%2Facme');
     expect(client.thumbnailUrl('01JCONN', 'id:a/b', 320)).toBe('/files/connections/01JCONN/thumbnails/id%3Aa%2Fb?size=320');
+    expect(client.thumbnailUrl('01JCONN', 'id:a/b')).toBe('/files/connections/01JCONN/thumbnails/id%3Aa%2Fb');
+  });
+
+  it('uses the global fetch without an option', async () => {
+    const fetch = respond(200, listing());
+    vi.stubGlobal('fetch', fetch);
+
+    await createClient().list('crm/contacts/42');
+
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0]![0]).toBe('/cabinet/folders?path=crm%2Fcontacts%2F42');
+  });
+
+  it('sends no XSRF header when there is no document', async () => {
+    const fetch = respond(201, { path: 'drafts' });
+    vi.stubGlobal('document', undefined);
+    try {
+      await createClient({ fetch }).createFolder('', 'drafts');
+      expect(fetch.mock.calls[0]![1]?.headers).not.toHaveProperty('X-XSRF-TOKEN');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reports the status when the error body has no message', async () => {
+    const client = createClient({ fetch: vi.fn(async () => new Response('{"error":"gone"}', { status: 500 })) });
+
+    const error = await client.entry('x').catch((error: unknown) => error);
+
+    expect(error).toMatchObject({ status: 500, message: 'The request failed with status 500.' });
+  });
+
+  it('rejects an upload that the server refuses', async () => {
+    class FakeXhr {
+      status = 422;
+      statusText = 'Unprocessable Content';
+      responseText = JSON.stringify({ message: 'this folder accepts image, not pdf' });
+      withCredentials = false;
+      upload: { onprogress?: () => void } = {};
+      onload?: () => void;
+      open() {}
+      setRequestHeader() {}
+      send() {
+        this.onload?.();
+      }
+      abort() {}
+    }
+    vi.stubGlobal('XMLHttpRequest', FakeXhr);
+
+    const error = await createClient().upload('logos', new File(['pdf'], 'x.pdf')).catch((error: unknown) => error);
+
+    expect(error).toBeInstanceOf(CabinetError);
+    expect(error).toMatchObject({ status: 422, message: 'this folder accepts image, not pdf' });
+  });
+
+  it('reports a failed and a canceled upload', async () => {
+    class FailedXhr {
+      status = 0;
+      statusText = '';
+      responseText = '';
+      withCredentials = false;
+      upload: { onprogress?: (event: { lengthComputable: boolean; loaded: number; total: number }) => void } = {};
+      onload?: () => void;
+      onerror?: () => void;
+      onabort?: () => void;
+      open() {}
+      setRequestHeader() {}
+      send() {
+        this.upload.onprogress?.({ lengthComputable: false, loaded: 1, total: 2 });
+        this.onerror?.();
+      }
+      abort() {}
+    }
+    class CanceledXhr extends FailedXhr {
+      send() {
+        this.upload.onprogress?.({ lengthComputable: false, loaded: 1, total: 2 });
+      }
+      abort() {
+        this.onabort?.();
+      }
+    }
+    vi.stubGlobal('XMLHttpRequest', FailedXhr);
+    const failed = await createClient().upload('logos', new File(['x'], 'x.png')).catch((error: unknown) => error);
+    expect(failed).toMatchObject({ status: 0, message: 'The upload failed. Check the connection.' });
+
+    vi.stubGlobal('XMLHttpRequest', CanceledXhr);
+    const controller = new AbortController();
+    const pending = createClient().upload('logos', new File(['x'], 'x.png'), { signal: controller.signal });
+    controller.abort();
+    const canceled = await pending.catch((error: unknown) => error);
+    expect(canceled).toBeInstanceOf(DOMException);
+    expect((canceled as DOMException).name).toBe('AbortError');
   });
 });

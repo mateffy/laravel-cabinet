@@ -15,5 +15,10 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // The end-to-end test builds and starts the Rust app, so the machine is busy while the rest runs.
+    testTimeout: 15_000,
+    coverage: {
+      include: ['src/**/*.{ts,tsx}'],
+    },
   },
 });

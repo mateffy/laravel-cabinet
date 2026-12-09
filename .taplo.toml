@@ -1,5 +1,7 @@
 # `taplo fmt`: formatting of TOML files.
 
+exclude = ["**/target/**", "**/node_modules/**"]
+
 [formatting]
 align_comments = false
 array_auto_collapse = true

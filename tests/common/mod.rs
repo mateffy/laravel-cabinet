@@ -6,7 +6,11 @@
 //! `mysql://root:secret@127.0.0.1:33306/cabinet_test`.
 
 #![allow(dead_code, reason = "each test crate uses a different subset of these helpers")]
-#![allow(clippy::unused_async, clippy::unused_async_trait_impl, reason = "the test models answer from memory; the traits are async")]
+#![allow(
+    clippy::unused_async,
+    clippy::unused_async_trait_impl,
+    reason = "the test models answer from memory; the traits are async"
+)]
 #![allow(
     clippy::cast_possible_truncation,
     clippy::trivially_copy_pass_by_ref,

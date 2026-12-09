@@ -9,6 +9,10 @@ publish = false
 [lib]
 name = "app"
 
+# Imported as `laravel` and `cabinet`; `image` is used by the seeder in database/.
+[package.metadata.cargo-machete]
+ignored = ["laravel-rust", "laravel-cabinet", "image"]
+
 [dependencies]
 laravel-rust = { version = "0.2", features = ["database-sqlite"] }
 laravel-cabinet = { path = "..", default-features = false, features = ["sqlite", "native"] }
@@ -18,8 +22,6 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-thiserror = "2"
-tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.

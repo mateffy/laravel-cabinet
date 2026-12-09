@@ -1,2 +1,16 @@
 # Product names in docs that `doc_markdown` would want in backticks.
-doc-valid-idents = ["YouTube", "OpenDocument", "SoundCloud", "WebAssembly", "JavaScript", "TypeScript", "PostgreSQL", "MySQL", "MariaDB", "SQLite", "WebP", "..", "imgproxy"]
+doc-valid-idents = [
+    "YouTube",
+    "OpenDocument",
+    "SoundCloud",
+    "WebAssembly",
+    "JavaScript",
+    "TypeScript",
+    "PostgreSQL",
+    "MySQL",
+    "MariaDB",
+    "SQLite",
+    "WebP",
+    "..",
+    "imgproxy",
+]
